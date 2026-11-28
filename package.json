@@ -12,6 +12,7 @@
   "devDependencies": {
     "dotenv": "^17.3.1",
     "ejs-lint": "^2.0.1",
+    "pngjs": "^7.0.0",
     "prettier": "^3.8.1",
     "prettier-plugin-ejs": "^1.0.3"
   },
@@ -23,6 +24,7 @@
     "db:pull": "node scripts/db-pull.js",
     "seed": "node scripts/seed-dev.js",
     "verify:kit": "node tests/dev/verify-competition-kit.js",
-    "verify:wallet": "node tests/dev/verify-wallet.js"
+    "verify:wallet": "node tests/dev/verify-wallet.js",
+    "sprites:advent": "node scripts/slice-advent-sprites.js"
   }
 }

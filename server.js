@@ -1277,6 +1277,62 @@ function renderWalktober(view) {
 app.get(["/walktober", "/walktober.html"], renderWalktober("walktober"));
 app.get("/walktober/leaderboard", renderWalktober("walktober-leaderboard"));
 
+// Advent pages ship their first data in the HTML too; same shapes as GET /api/advent/:year[...]
+const apiAdventRouter = require("./routes/api-advent");
+const { EVENT_NAME: ADVENT_NAME } = require("./js/constants/advent");
+
+function renderAdvent(view, buildPayload) {
+  return async (req, res) => {
+    try {
+      const season = await apiAdventRouter.getLatestSeason();
+      if (!season) return res.status(404).send(`${ADVENT_NAME} isn't set up yet`);
+      const userId = apiAdventRouter.getSignedUserId(req);
+      const payload = await buildPayload(season, userId, req, res);
+      if (!payload) return;
+      return res.render(view, {
+        year: season.year,
+        eventName: ADVENT_NAME,
+        advent: payload,
+        adventJson: jsonForScript(payload),
+      });
+    } catch (err) {
+      console.error(`GET ${req.path} error:`, err);
+      return res.status(500).send(`Failed to load ${ADVENT_NAME}`);
+    }
+  };
+}
+
+app.get(
+  ["/advent", "/advent.html"],
+  renderAdvent("advent", (season, userId) => apiAdventRouter.buildScenePayload(season, userId))
+);
+app.get(
+  "/advent/join",
+  renderAdvent("advent-join", (season, userId, req, res) => {
+    if (!userId) {
+      res.redirect("/advent");
+      return null;
+    }
+    return apiAdventRouter.buildJoinPayload(season, userId);
+  })
+);
+app.get(
+  "/advent/day/:day",
+  renderAdvent("advent-day", async (season, userId, req, res) => {
+    const day = apiAdventRouter.parseDay(req.params.day);
+    const dayRow = day ? await apiAdventRouter.getDay(season.year, day) : null;
+    if (!dayRow) {
+      res.redirect("/advent");
+      return null;
+    }
+    if (userId && !(await apiAdventRouter.getParticipant(season.year, userId))) {
+      res.redirect("/advent/join");
+      return null;
+    }
+    return apiAdventRouter.buildDayPayload(season, dayRow, userId);
+  })
+);
+
 // Mount API/auth routes BEFORE static so they are never shadowed by file serving
 const usersRouter = require("./routes/users");
 app.use("/users", usersRouter);
@@ -1285,6 +1341,7 @@ app.use("/api", apiUsersRouter);
 const apiCompetitionsRouter = require("./routes/api-competitions");
 app.use("/api", apiCompetitionsRouter);
 app.use("/api", apiWalktoberRouter);
+app.use("/api", apiAdventRouter);
 const apiWalletRouter = require("./routes/api-wallet");
 app.use("/api", apiWalletRouter);
 const authRouter = require("./routes/auth");

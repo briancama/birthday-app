@@ -1097,6 +1097,13 @@
     height: 1.8em;
   }
 
+  /* Small pixel sprites (e.g. SkiFree yeti) used as nav icons */
+  .nav-icon-pixel {
+    height: 1.8em;
+    width: auto;
+    image-rendering: pixelated;
+  }
+
   *:has(> .icon-gif--with-text) {
     display: inline-flex;
     align-items: center;

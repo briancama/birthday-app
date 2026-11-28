@@ -10,8 +10,7 @@
     </a>
     <span id="secretArnold" class="secret-arnold">RICKTER</span>
     <div class="nav-content-right">
-      <% if (isLoggedIn) { %>
-      <%- include('wallet-nav-button', { navData: visitorNavData }) %>
+      <% if (isLoggedIn) { %> <%- include('wallet-nav-button', { navData: visitorNavData }) %>
       <a href="/account" class="notification-nav-link" aria-label="Account Center">
         <img
           src="/images/notification-bell.gif"
@@ -77,15 +76,15 @@
         />
         <span>SCOREBOARD</span>
       </a>
-      <a href="/walktober" class="nav-tab" data-sound="menu" data-page="walktober">
+      <a href="/advent" class="nav-tab" data-sound="menu" data-page="advent">
         <img
-          src="/images/walktober_nav.gif"
-          width="68"
-          height="84"
-          alt="walktober"
-          class="icon-gif icon-gif--lg icon-gif--with-text"
+          src="/images/advent/sprites/yeti.png"
+          width="25"
+          height="43"
+          alt="yeti"
+          class="icon-gif icon-gif--with-text nav-icon-pixel"
         />
-        <span>WALKTOBER</span>
+        <span>ADVENT CALENDAR</span>
       </a>
       <% if (isLoggedIn) { %>
       <a

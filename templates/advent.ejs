@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <%- include('partials/advent-head', { title: `BriSpace - ${eventName} ${year}` }) %>
+    <link rel="modulepreload" href="/js/pages/advent.js" />
+  </head>
+  <% const today = advent.server_today; const opened = new Set(((advent.me && advent.me.checkins) ||
+  []).map((c) => c.day)); const gates = advent.layout.gates; const sections =
+  advent.layout.sections; const lit = advent.group.sections_lit; const sectionOf = (day) =>
+  sections.findIndex((s) => day >= s.days[0] && day <= s.days[1]) + 1; const bandTop = (i) => (i ===
+  0 ? 0 : (gates[sections[i - 1].days[1]].y + gates[sections[i].days[0]].y) / 2); const bandBottom =
+  (i) => (i === sections.length - 1 ? 100 : bandTop(i + 1)); const sectionAtY = (y) =>
+  sections.findIndex((_, i) => y >= bandTop(i) && y < bandBottom(i)) + 1; const stateOf = (d) =>
+  d.date > today ? 'locked' : opened.has(d.day) ? 'opened' : d.date === today ? 'today' : 'wrapped';
+  %> <% const notJoined = !advent.me && !advent.season.is_closed; const view = !notJoined ? 'run' :
+  advent.signed_in ? 'waiting' : 'intro'; const skierDay = opened.size ? Math.max(...opened) : 1;
+  const sprite = (name) => { const [w, h] = advent.layout.sprites[name] || [16, 16]; const tag =
+  `<img
+    class="advent-px"
+    src="/images/advent/sprites/${name}.png"
+    width="${w}"
+    height="${h}"
+    alt=""
+  />`; return tag; }; %>
+  <body
+    class="myspace theme-advent"
+    data-auth="<%= advent.signed_in %>"
+    data-advent-year="<%= year %>"
+    data-advent-view="<%= view %>"
+  >
+    <%- include('partials/navigation-visitor', { navData: (typeof navData !== 'undefined' ? navData
+    : {}) }) %>
+
+    <main class="advent advent-scene" id="adventMain">
+      <%- include('partials/advent-logo', { size: 'large', href: null }) %>
+      <p class="advent-subtitle">A BriSpace Advent Calendar</p>
+
+      <% if (view === 'run') { %>
+      <!-- Sidebar on desktop, pull-out drawer (popover) on mobile -->
+      <button type="button" class="advent-drawer-tab" popovertarget="adventSidebar">
+        Crew stats
+      </button>
+      <aside class="advent-sidebar" id="adventSidebar" popover aria-label="Crew stats">
+        <button
+          type="button"
+          class="advent-sidebar__close"
+          popovertarget="adventSidebar"
+          popovertargetaction="hide"
+          aria-label="Close crew stats"
+        >
+          &times;
+        </button>
+        <section class="advent-hud" id="adventHud" aria-live="polite"></section>
+      </aside>
+      <% } %>
+
+      <div class="advent-notice" id="adventNotice"></div>
+      <div id="loginSignupContainer" class="advent-login" hidden></div>
+
+      <div class="advent-slope-window">
+        <div class="advent-slope" id="adventSlope" data-sections-lit="<%= lit %>">
+          <% sections.forEach((s, i) => { %>
+          <div
+            class="advent-section"
+            data-section="<%= i + 1 %>"
+            data-lit="<%= i + 1 <= lit %>"
+            style="--top: <%= bandTop(i) %>; --bottom: <%= bandBottom(i) %>"
+          ></div>
+          <% }) %>
+
+          <% advent.layout.scenery.forEach(([x, y, kind]) => { %>
+          <span
+            class="advent-sprite advent-sprite--<%= kind %>"
+            data-section="<%= sectionAtY(y) %>"
+            data-lit="<%= sectionAtY(y) <= lit %>"
+            style="--x: <%= x %>; --y: <%= y %>"
+            aria-hidden="true"
+            ><%- sprite(kind) %></span
+          >
+          <% }) %>
+
+          <% advent.layout.critters.forEach((c) => { const [w, h] = advent.layout.sprites[c.sprite]
+          || [16, 16]; %>
+          <span
+            class="advent-critter advent-critter--<%= c.sprite %>"
+            style="
+              --y: <%= c.y %>;
+              --fw: <%= w / c.frames %>;
+              --fh: <%= h %>;
+              --frames: <%= c.frames %>;
+              --duration: <%= c.duration %>;
+              --delay: <%= c.delay %>;
+            "
+            aria-hidden="true"
+          ></span>
+          <% }) %>
+
+          <svg
+            class="advent-tracks"
+            id="adventTracks"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <polyline points="" />
+          </svg>
+
+          <ol class="advent-gates">
+            <% advent.days.forEach((d) => { const g = gates[d.day]; %>
+            <li>
+              <a
+                class="advent-gate advent-gate--<%= d.kind %>"
+                href="/advent/day/<%= d.day %>"
+                data-day="<%= d.day %>"
+                data-state="<%= stateOf(d) %>"
+                data-section="<%= sectionOf(d.day) %>"
+                data-lit="<%= sectionOf(d.day) <= lit %>"
+                data-flag="<%= d.day % 2 ? 'red' : 'blue' %>"
+                style="--x: <%= g.x %>; --y: <%= g.y %>"
+              >
+                <span class="advent-gate__flag advent-gate__flag--left" aria-hidden="true"></span>
+                <span class="advent-gate__gift" aria-hidden="true"></span>
+                <span class="advent-gate__flag advent-gate__flag--right" aria-hidden="true"></span>
+                <% if (d.kind === 'rest') { %><span class="advent-gate__tag" aria-hidden="true"
+                  >Rest</span
+                ><% } %>
+                <span class="advent-gate__num" aria-hidden="true"><%= d.day %></span>
+                <% if (d.kind === 'kickoff') { %><span
+                  class="advent-gate__banner"
+                  aria-hidden="true"
+                  ><%- sprite('start') %></span
+                ><% } %>
+                <% if (d.kind === 'finale') { %><span class="advent-gate__banner" aria-hidden="true"
+                  ><%- sprite('finish') %></span
+                ><% } %>
+                <span class="advent-gate__label visually-hidden" data-gate-label></span>
+              </a>
+            </li>
+            <% }) %>
+          </ol>
+
+          <% const skierGate = gates[skierDay]; const skierSide = !opened.size ? 'start' : skierDay % 2 ? 'right' : 'left'; %>
+          <span
+            class="advent-skier<%= view !== 'run' ? ' is-waiting' : '' %><%= view === 'run' && skierSide === 'right' ? ' is-facing-right' : '' %>"
+            id="adventSkier"
+            data-side="<%= view === 'run' ? skierSide : '' %>"
+            style="--x: <%= skierGate.x %>; --y: <%= skierGate.y %>"
+            aria-hidden="true"
+            ><%- sprite(skierSide === 'start' ? 'skier' : 'skier-left') %></span
+          >
+          <span class="advent-crowd" id="adventCrowd" hidden aria-hidden="true"></span>
+        </div>
+      </div>
+      <p class="advent-credit">SkiFree sprites &copy; 1991 Chris Pirih / Microsoft.</p>
+      <% if (notJoined) { %>
+      <span class="advent-yeti-peek" id="adventYetiPeek" aria-hidden="true"
+        ><%- sprite('yeti') %></span
+      >
+      <% } %>
+    </main>
+
+    <script type="application/json" id="adventData">
+      <%- adventJson %>
+    </script>
+    <script type="module">
+      import { createLoginSignupForm } from "/js/components/login-signup.js";
+      import { AdventScenePage } from "/js/pages/advent.js";
+
+      const container = document.getElementById("loginSignupContainer");
+      if (container && document.body.dataset.auth !== "true") {
+        container.hidden = false;
+        container.appendChild(
+          createLoginSignupForm({
+            onSuccess: () => {
+              window.location.href = "/advent";
+            },
+          })
+        );
+      }
+
+      const page = new AdventScenePage();
+      page.render();
+      await page.init();
+    </script>
+  </body>
+</html>

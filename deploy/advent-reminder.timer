@@ -1,0 +1,10 @@
+# 17:00 UTC = 9am PST, Dec 1–24. Check with: systemctl list-timers advent-reminder.timer
+[Unit]
+Description=Yeti, Set, Go daily reminder at 9am Pacific
+
+[Timer]
+OnCalendar=*-12-01..24 17:00:00 UTC
+Persistent=false
+
+[Install]
+WantedBy=timers.target

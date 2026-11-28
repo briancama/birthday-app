@@ -1,0 +1,13 @@
+<%
+  // SkiFree-style lockup: first word big (Bodoni), the rest handwritten (Satisfy).
+  const [logoFirst, ...logoRest] = eventName.split(", ");
+  const logoTag = typeof href !== "undefined" && href ? "a" : "h1";
+%>
+<<%= logoTag %>
+  class="advent-logo advent-logo--<%= size %>"
+  <% if (logoTag === "a") { %>href="<%= href %>"<% } %>
+  aria-label="<%= eventName %>"
+>
+  <span class="advent-logo__big" aria-hidden="true"><%= logoFirst %></span>
+  <span class="advent-logo__script" aria-hidden="true"><%= logoRest.join(", ") %></span>
+</<%= logoTag %>>

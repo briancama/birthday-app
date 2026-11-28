@@ -1,0 +1,13 @@
+# Yeti, Set, Go daily reminder. Install with advent-reminder.timer:
+#   sudo cp deploy/advent-reminder.{service,timer} /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now advent-reminder.timer
+[Unit]
+Description=Yeti, Set, Go daily reminder push
+
+[Service]
+Type=oneshot
+WorkingDirectory=/var/www/birthday-app
+EnvironmentFile=/var/www/birthday-app/.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node scripts/advent-reminder.js
+User=birthday

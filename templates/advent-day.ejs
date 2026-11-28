@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <%- include('partials/advent-head', { title: `BriSpace - ${eventName}: December ${advent.day.day}` }) %>
+    <link rel="modulepreload" href="/js/pages/advent-day.js" />
+  </head>
+  <% const d = advent.day; %>
+  <% const isDone = !!(advent.me && advent.me.done); %>
+  <body
+    class="myspace theme-advent"
+    data-auth="<%= advent.signed_in %>"
+    data-advent-year="<%= year %>"
+  >
+    <%- include('partials/navigation-visitor', { navData: (typeof navData !== 'undefined' ? navData
+    : {}) }) %>
+
+    <main class="advent advent-day" id="adventDayMain">
+      <div class="advent-topbar">
+        <%- include('partials/advent-logo', { size: 'small', href: '/advent' }) %>
+        <a class="advent-back" href="/advent">&lsaquo; Back to the calendar</a>
+      </div>
+      <header class="advent-day__head" data-flag="<%= d.day % 2 ? 'red' : 'blue' %>">
+        <span
+          class="advent-day__gift advent-day__gift--<%= d.kind %>"
+          id="adventDayGift"
+          data-state="<%= isDone ? 'opened' : 'wrapped' %>"
+          aria-hidden="true"
+        ></span>
+        <div>
+          <p class="advent-day__date" id="adventDayDate">
+            December <%= d.day %> &middot; <%= d.day %> of 24
+          </p>
+          <h1 class="advent-day__title" id="adventDayTitle"></h1>
+          <p class="advent-day__sub" id="adventDaySub"></p>
+        </div>
+      </header>
+      <div class="advent-day__body" id="adventDayBody"></div>
+      <div id="loginSignupContainer" class="advent-login" hidden></div>
+    </main>
+
+    <script type="application/json" id="adventData">
+      <%- adventJson %>
+    </script>
+    <script type="module">
+      import { createLoginSignupForm } from "/js/components/login-signup.js";
+      import { AdventDayPage } from "/js/pages/advent-day.js";
+
+      const container = document.getElementById("loginSignupContainer");
+      if (container && document.body.dataset.auth !== "true") {
+        container.hidden = false;
+        container.appendChild(
+          createLoginSignupForm({
+            onSuccess: () => window.location.reload(),
+          })
+        );
+      }
+
+      const page = new AdventDayPage();
+      page.render();
+      await page.init();
+    </script>
+  </body>
+</html>

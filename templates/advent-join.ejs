@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <%- include('partials/advent-head', { title: `BriSpace - Join ${eventName} ${year}` }) %>
+    <link rel="modulepreload" href="/js/pages/advent-join.js" />
+  </head>
+  <% const me = advent.me; %>
+  <% const pickedCategory = me ? me.category : null; %>
+  <% const pickedLevel = me ? me.level : 1; %>
+  <body
+    class="myspace theme-advent"
+    data-auth="true"
+    data-advent-year="<%= year %>"
+    data-has-push="<%= !!(typeof navData !== 'undefined' && navData && navData.hasPushSubscription) %>"
+  >
+    <%- include('partials/navigation-visitor', { navData: (typeof navData !== 'undefined' ? navData
+    : {}) }) %>
+
+    <main class="advent advent-join" id="adventJoinMain">
+      <div class="advent-topbar">
+        <%- include('partials/advent-logo', { size: 'small', href: '/advent' }) %>
+        <a class="advent-back" href="/advent">&lsaquo; Back to the calendar</a>
+      </div>
+      <div class="advent-chase" aria-hidden="true">
+        <span class="advent-chase__pack">
+          <span class="advent-chase__yeti"></span>
+          <span class="advent-chase__skier">
+            <span class="advent-chase__xc"></span>
+            <span class="advent-chase__escaped"></span>
+          </span>
+        </span>
+      </div>
+      <h1 class="advent-join__title">
+        <span class="advent-logo__big"><%= me ? 'Change your workouts' : 'Sign up' %></span>
+      </h1>
+      <p class="advent-join__intro">
+        An advent calendar for a very busy month: a short workout at each gate, December 1 to
+        24. Earn achievements along the way and help us all avoid the Yeti as we ski down the
+        mountain.
+      </p>
+
+      <!-- Without JS every step shows open; advent-join.js turns on the one-step-at-a-time flow -->
+      <form id="adventJoinForm" class="advent-join__form">
+        <section class="advent-step" data-step="1">
+          <header class="advent-step__head">
+            <span class="advent-step__num" aria-hidden="true">1</span>
+            <div class="advent-step__heading">
+              <h2 class="advent-step__title">Pick your track</h2>
+              <p class="advent-step__help">
+                This decides which two exercises you see each day. You can switch later.
+              </p>
+              <p class="advent-step__summary" data-step-summary hidden>
+                <span data-summary-text></span>
+                <button type="button" class="advent-link" data-action="edit-step" data-step="1">
+                  Change
+                </button>
+              </p>
+            </div>
+          </header>
+          <fieldset class="advent-step__body">
+            <legend class="visually-hidden">Workout category</legend>
+            <div class="advent-cards">
+              <% Object.entries(advent.labels.categories).forEach(([key, c]) => { %>
+              <label class="advent-card">
+                <input type="radio" name="category" value="<%= key %>" <%= pickedCategory === key ? 'checked' : '' %> required />
+                <span class="advent-card__label"><%= c.label %></span>
+                <span class="advent-card__kind"><%= c.kind %></span>
+                <span class="advent-card__blurb"><%= c.blurb %></span>
+                <% if (advent.samples[key].length) { %>
+                <span class="advent-card__samples">
+                  Like: <%= advent.samples[key].map((e) => e.name.toLowerCase()).join(', ') %>
+                </span>
+                <% } %>
+              </label>
+              <% }) %>
+            </div>
+          </fieldset>
+        </section>
+
+        <section class="advent-step" data-step="2">
+          <header class="advent-step__head">
+            <span class="advent-step__num" aria-hidden="true">2</span>
+            <div class="advent-step__heading">
+              <h2 class="advent-step__title">Pick your effort level</h2>
+              <p class="advent-step__help">
+                This sets how much effort each workout takes and roughly how long it runs. You can
+                change it on any day.
+              </p>
+            </div>
+          </header>
+          <div class="advent-step__body">
+            <fieldset>
+              <legend class="visually-hidden">Effort level</legend>
+              <div class="advent-cards">
+                <% Object.entries(advent.labels.levels).forEach(([n, l]) => { %>
+                <label class="advent-card">
+                  <input type="radio" name="level" value="<%= n %>" <%= String(pickedLevel) === n ? 'checked' : '' %> required />
+                  <span class="advent-card__label"><%= l.label %></span>
+                  <span class="advent-card__blurb"><%= l.blurb %></span>
+                  <span class="advent-card__samples" data-level-sample="<%= n %>"></span>
+                </label>
+                <% }) %>
+              </div>
+            </fieldset>
+
+            <div class="advent-join__finish">
+              <div class="advent-join__reminder">
+                <button type="button" class="advent-toggle" id="adventReminderButton">
+                  Send me reminders
+                </button>
+                <p class="advent-join__hint" id="adventReminderStatus">
+                  Optional. Get a notification at 9am Pacific on days you haven't cleared your gate
+                  yet.
+                </p>
+              </div>
+              <button type="submit" class="advent-button advent-join__submit">
+                <%= me ? 'Save' : 'Sign up' %>
+              </button>
+            </div>
+          </div>
+        </section>
+      </form>
+    </main>
+
+    <script type="application/json" id="adventData"><%- adventJson %></script>
+    <script type="module">
+      import { AdventJoinPage } from "/js/pages/advent-join.js";
+
+      const page = new AdventJoinPage();
+      page.render();
+      await page.init();
+    </script>
+  </body>
+</html>

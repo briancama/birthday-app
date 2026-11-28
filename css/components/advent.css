@@ -1,0 +1,1935 @@
+/* Yeti, Set, Go: SkiFree-inspired advent calendar.
+   Type: Bodoni Moda (big logo word), Satisfy (handwritten), IBM Plex Sans (copy), Roboto Mono (stats).
+   Pixel art (gates, gifts, scenery, frames) is CSS until the sprite sheet lands in images/advent/.
+   Fonts are OFL, self-hosted in fonts/advent/. */
+
+@font-face {
+  font-family: "Bodoni Moda";
+  src: url("/fonts/advent/bodoni-moda-900-italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satisfy";
+  src: url("/fonts/advent/satisfy-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/fonts/advent/ibm-plex-sans.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/fonts/advent/ibm-plex-sans-italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Roboto Mono";
+  src: url("/fonts/advent/roboto-mono.woff2") format("woff2");
+  font-weight: 100 700;
+  font-display: swap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+/* ── Tokens ─────────────────────────────────────────────────────────────── */
+
+.myspace.theme-advent {
+  /* Palette: SkiFree logo blue + yellow-green + red, on snow */
+  --advent-paper: #ffffff;
+  --advent-snow: #f2f6fa;
+  --advent-ink: #101418;
+  --advent-muted: #5b6670;
+  --advent-rule: #d5dde5;
+  --advent-blue: #0033cc;
+  --advent-blue-light: #3366ff;
+  --advent-blue-shadow: #00997a;
+  --advent-red: #e0352b;
+  --advent-red-light: #ff6b5e;
+  --advent-red-dark: #8c1c14;
+  /* The one green: logo script, cards and actions. Leans toward the SkiFree lime, sits with the reds */
+  --advent-green: #6bb713;
+  --advent-green-light: #99d633;
+  --advent-green-dark: #3a6b00;
+  /* Text-safe green on white (links, button fills) */
+  --advent-green-ink: #3a6b00;
+  --advent-green-ink-hover: #4f8f00;
+  --advent-gold: #ffcc00;
+  --advent-flag-red: #ff0000;
+  --advent-flag-blue: #0000ff;
+  --advent-track: #9fb0c0;
+  --advent-glow: rgba(255, 204, 0, 0.18);
+
+  /* Type */
+  --advent-font-logo: "Bodoni Moda", "Bodoni 72", Didot, Georgia, serif;
+  --advent-font-script: "Satisfy", "Brush Script MT", cursive;
+  --advent-font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --advent-font-mono: "Roboto Mono", "SFMono-Regular", Menlo, monospace;
+
+  /* Logo */
+  --advent-logo-size: clamp(72px, 22vw, 132px);
+  --advent-logo-small-size: 34px;
+  --advent-logo-skew: -6deg;
+  --advent-logo-extrude: 3px;
+  --advent-logo-scanline: 3px;
+  --advent-script-scale: 0.42;
+  --advent-script-tilt: 0deg;
+  /* How far the script hangs past the big word, and how far below it */
+  --advent-script-overhang: 1.1em;
+  --advent-script-drop: -0.18em;
+
+  /* Pixel frame + notched corners */
+  --advent-px: 3px;
+  --advent-notch: 4px;
+
+  /* Slope */
+  --advent-width: 560px;
+  --advent-slope-ratio: 1 / 9;
+  --advent-gate-width: 72px;
+  --advent-gate-height: 48px;
+  --advent-flag-width: 14px;
+  --advent-flag-height: 12px;
+  --advent-gift-size: 22px;
+  --advent-gate-num-size: 28px;
+  /* Whole numbers keep the SkiFree pixels square; bumps to 2 on wider screens */
+  --advent-sprite-scale: 1;
+  --advent-notice-title-size: 26px;
+
+  /* Skier beside its gate, in multiples of the gate size (left side mirrors x) */
+  --advent-skier-at-x: 0.85;
+  --advent-skier-at-y: 0.15;
+  /* Room between START and gate 1 once signed up (the skier waits there) */
+  --advent-start-gap: calc(64px * var(--advent-sprite-scale));
+  /* Signed in, not joined: skis in from the right and stops above START (wait-lift is in sprite px) */
+  --advent-skier-in-x: 220px;
+  --advent-skier-in-y: 160px;
+  --advent-skier-in-ms: 1.6s;
+  --advent-skier-wait-lift: 46px;
+  /* How much of the slope shows above/below START before joining */
+  --advent-waiting-headroom: 150px;
+  --advent-waiting-height: 300px;
+  /* The Yeti peeking in from the page edges (--peek-top is set by JS) */
+  --advent-yeti-scale: 3;
+  --advent-yeti-peek-show: 60%;
+  --advent-yeti-peek-ms: 0.5s;
+
+  /* Rubber stamp */
+  --advent-stamp-color: var(--advent-red);
+  --advent-stamp-tilt: -2deg;
+
+  /* Day page */
+  --advent-day-width: 680px;
+  --advent-step-num-size: 56px;
+  /* Body copy on the sign-up and day pages: softer than ink */
+  --advent-slate: #34404c;
+  --advent-hero-gift-size: 76px;
+  /* Cards and panels borrow the logo's hard extrude + scanlines */
+  --advent-card-extrude: 5px;
+  --advent-card-scanline: 2px;
+  --advent-card-frame: var(--advent-green);
+  --advent-card-frame-light: var(--advent-green-light);
+  --advent-transition-duration: 0.45s;
+
+  background: var(--advent-paper);
+  color: var(--advent-ink);
+  font-family: var(--advent-font-body);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* ── Base + geocities.css resets ────────────────────────────────────────── */
+
+.theme-advent .advent {
+  max-width: var(--advent-width);
+  margin: 0 auto;
+  padding: 0 1rem 4rem;
+}
+
+.theme-advent .advent :is(h1, h2, h3, legend) {
+  margin: 0;
+  color: var(--advent-ink);
+  font-family: var(--advent-font-body);
+  text-align: left;
+  text-decoration: none;
+  text-shadow: none;
+}
+
+.theme-advent .advent p {
+  margin: 0;
+}
+
+.theme-advent .advent a {
+  color: var(--advent-blue);
+  text-underline-offset: 2px;
+}
+
+.theme-advent .advent button {
+  text-shadow: none;
+  opacity: 1;
+}
+
+/* ── Logo lockup ────────────────────────────────────────────────────────── */
+
+.theme-advent .advent .advent-logo {
+  position: relative;
+  display: block;
+  width: max-content;
+  margin: 1.25rem auto 0.25rem;
+  padding-right: var(--advent-script-overhang);
+  font-size: var(--advent-logo-size);
+  line-height: 0.85;
+  text-decoration: none;
+}
+
+/* Logo type: shared by the big logo word, stat numbers, step numbers and the sign-up heading.
+   --advent-logo-fill/-fill-light/-shadow recolor it (the sign-up heading reverses to green). */
+.theme-advent :is(.advent-logo__big, .advent-hud__num, .advent-step__num) {
+  display: inline-block;
+  padding: 0 0.08em;
+  /* Scanlines read as an old dithered logo */
+  background: repeating-linear-gradient(
+    180deg,
+    var(--advent-logo-fill, var(--advent-blue)) 0 var(--advent-logo-scanline),
+    var(--advent-logo-fill-light, var(--advent-blue-light)) var(--advent-logo-scanline)
+      calc(var(--advent-logo-scanline) + 1px)
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-family: var(--advent-font-logo);
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  transform: skewX(var(--advent-logo-skew));
+  filter: drop-shadow(
+      var(--advent-logo-extrude) var(--advent-logo-extrude) 0
+        var(--advent-logo-shadow, var(--advent-blue-shadow))
+    )
+    drop-shadow(1px 1px 0 var(--advent-ink));
+}
+
+.theme-advent .advent-logo__script {
+  position: absolute;
+  right: 0;
+  bottom: var(--advent-script-drop);
+  color: var(--advent-green);
+  font-family: var(--advent-font-script);
+  font-size: calc(1em * var(--advent-script-scale));
+  line-height: 1;
+  white-space: nowrap;
+  transform: rotate(var(--advent-script-tilt));
+  text-shadow:
+    1px 1px 0 var(--advent-green-dark),
+    2px 2px 0 var(--advent-green-dark);
+}
+
+.theme-advent .advent .advent-logo--small {
+  margin: 0;
+  font-size: var(--advent-logo-small-size);
+  --advent-logo-extrude: 2px;
+  --advent-logo-scanline: 2px;
+  --advent-script-scale: 0.6;
+  /* The script is relatively bigger here, so it needs more room past "Yeti" and a bit more drop */
+  --advent-script-overhang: 1.65em;
+  --advent-script-drop: -0.26em;
+}
+
+.theme-advent .advent .advent-subtitle {
+  margin: 0.75rem 0 2rem;
+  color: var(--advent-muted);
+  font: 500 12px var(--advent-font-mono);
+  letter-spacing: 0.18em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.theme-advent .advent-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 0 0.5rem;
+  border-bottom: 1px solid var(--advent-rule);
+  margin-bottom: 1.5rem;
+}
+
+.theme-advent .advent-back {
+  font-size: 14px;
+}
+
+/* ── Buttons ────────────────────────────────────────────────────────────── */
+
+/* Notched pixel corners */
+.theme-advent .advent-button {
+  display: inline-block;
+  padding: 0.7rem 1.3rem;
+  border: 0;
+  background: var(--advent-blue);
+  color: var(--advent-paper);
+  font: 600 15px var(--advent-font-body);
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  cursor: pointer;
+  clip-path: polygon(
+    0 var(--advent-notch),
+    var(--advent-notch) var(--advent-notch),
+    var(--advent-notch) 0,
+    calc(100% - var(--advent-notch)) 0,
+    calc(100% - var(--advent-notch)) var(--advent-notch),
+    100% var(--advent-notch),
+    100% calc(100% - var(--advent-notch)),
+    calc(100% - var(--advent-notch)) calc(100% - var(--advent-notch)),
+    calc(100% - var(--advent-notch)) 100%,
+    var(--advent-notch) 100%,
+    var(--advent-notch) calc(100% - var(--advent-notch)),
+    0 calc(100% - var(--advent-notch))
+  );
+  box-shadow: inset 0 calc(var(--advent-px) * -1) 0 rgba(0, 0, 0, 0.25);
+}
+
+.theme-advent .advent .advent-button {
+  color: var(--advent-paper);
+}
+
+.theme-advent .advent-button:hover:not(:disabled) {
+  background: var(--advent-blue-light);
+  border: 0;
+}
+
+.theme-advent .advent-button:active:not(:disabled) {
+  box-shadow: inset 0 var(--advent-px) 0 rgba(0, 0, 0, 0.25);
+  translate: 0 1px;
+}
+
+.theme-advent .advent-button:disabled {
+  background: var(--advent-rule);
+  color: var(--advent-muted);
+  cursor: default;
+}
+
+.theme-advent .advent-button:focus-visible {
+  outline: 2px dashed var(--advent-ink);
+  outline-offset: 3px;
+}
+
+.theme-advent .advent-link {
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  color: var(--advent-blue);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.theme-advent .advent-link:hover {
+  background: none;
+  border: 0;
+  color: var(--advent-blue-light);
+}
+
+/* Raised pill that stamps in when on */
+.theme-advent .advent-toggle {
+  padding: 0.35rem 0.8rem;
+  border: 1.5px solid var(--advent-ink);
+  border-radius: 999px;
+  background: var(--advent-paper);
+  box-shadow: 0 2px 0 var(--advent-ink);
+  color: var(--advent-ink);
+  font: 500 11px var(--advent-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.theme-advent .advent-toggle:hover {
+  background: var(--advent-snow);
+  border: 1.5px solid var(--advent-ink);
+}
+
+.theme-advent .advent-toggle[aria-pressed="true"] {
+  border-color: var(--advent-green-ink);
+  box-shadow:
+    0 0 0 2px var(--advent-paper),
+    0 0 0 4px var(--advent-green);
+  color: var(--advent-green-ink);
+  transform: translateY(2px) rotate(var(--advent-stamp-tilt));
+}
+
+/* ── Crew stats: sidebar on desktop, pull-out drawer on mobile ──────────── */
+
+.theme-advent .advent-scene {
+  --advent-sidebar-width: 240px;
+  --advent-drawer-width: min(84vw, 300px);
+  --advent-drawer-duration: 0.25s;
+}
+
+/* Mobile: the aside is a popover drawer from the left edge (the wallet owns bottom-right) */
+.theme-advent .advent-sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--advent-drawer-width);
+  height: 100svh;
+  max-height: none;
+  margin: 0;
+  padding: 3rem 1rem 1rem;
+  border: 0;
+  background: var(--advent-paper);
+  box-shadow: var(--advent-px) 0 0 var(--advent-ink);
+  color: var(--advent-ink);
+  overflow-y: auto;
+  translate: -100% 0;
+  transition:
+    translate var(--advent-drawer-duration) steps(5),
+    display var(--advent-drawer-duration) allow-discrete,
+    overlay var(--advent-drawer-duration) allow-discrete;
+}
+
+.theme-advent .advent-sidebar:popover-open {
+  translate: 0 0;
+}
+
+@starting-style {
+  .theme-advent .advent-sidebar:popover-open {
+    translate: -100% 0;
+  }
+}
+
+.theme-advent .advent-sidebar::backdrop {
+  background: rgba(16, 20, 24, 0.35);
+}
+
+.theme-advent .advent-sidebar__close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--advent-ink);
+  font: 400 24px/1 var(--advent-font-mono);
+  cursor: pointer;
+}
+
+.theme-advent .advent-sidebar__close:hover {
+  background: var(--advent-snow);
+  border: 0;
+}
+
+/* Tab sticking out of the left edge */
+.theme-advent .advent-drawer-tab {
+  position: fixed;
+  left: 0;
+  top: var(--advent-drawer-tab-top, 68%);
+  z-index: 20;
+  padding: 0.9rem 0.45rem;
+  border: 0;
+  background: var(--advent-blue);
+  color: var(--advent-paper);
+  font: 400 18px/1 var(--advent-font-script);
+  writing-mode: vertical-rl;
+  cursor: pointer;
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--advent-notch)) 0,
+    calc(100% - var(--advent-notch)) var(--advent-notch),
+    100% var(--advent-notch),
+    100% calc(100% - var(--advent-notch)),
+    calc(100% - var(--advent-notch)) calc(100% - var(--advent-notch)),
+    calc(100% - var(--advent-notch)) 100%,
+    0 100%
+  );
+}
+
+.theme-advent .advent-drawer-tab:hover {
+  background: var(--advent-blue-light);
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-advent .advent-sidebar {
+    transition: none;
+  }
+}
+
+/* Desktop: a sticky sidebar next to the slope; the popover behavior is switched off */
+@media (min-width: 900px) {
+  .theme-advent .advent.advent-scene {
+    display: grid;
+    grid-template-columns: minmax(0, var(--advent-width)) var(--advent-sidebar-width);
+    column-gap: 2.5rem;
+    align-items: start;
+    max-width: calc(var(--advent-width) + var(--advent-sidebar-width) + 2.5rem + 2rem);
+  }
+
+  .theme-advent .advent-scene > :not(.advent-sidebar, .advent-drawer-tab) {
+    grid-column: 1;
+  }
+
+  .theme-advent .advent-scene > :is(.advent-logo, .advent-subtitle) {
+    grid-column: 1 / -1;
+  }
+
+  /* Sits at the end of its column and sticks to the bottom of the screen */
+  .theme-advent .advent-sidebar {
+    display: block;
+    position: sticky;
+    inset: auto;
+    bottom: var(--advent-sidebar-bottom, 1rem);
+    align-self: end;
+    grid-column: 2;
+    grid-row: 3 / span 4;
+    width: auto;
+    height: auto;
+    padding: 0;
+    box-shadow: none;
+    background: none;
+    overflow: visible;
+    translate: none;
+    transition: none;
+  }
+
+  .theme-advent .advent-drawer-tab,
+  .theme-advent .advent-sidebar__close {
+    display: none;
+  }
+}
+
+/* The stats box itself: pixel frame, logo-style numbers, handwritten labels */
+.theme-advent .advent-hud {
+  display: grid;
+  gap: 1rem;
+  margin: var(--advent-px);
+  padding: 1rem 1.1rem 1.1rem;
+  background: var(--advent-paper);
+  box-shadow:
+    0 calc(var(--advent-px) * -1) 0 var(--advent-ink),
+    0 var(--advent-px) 0 var(--advent-ink),
+    calc(var(--advent-px) * -1) 0 0 var(--advent-ink),
+    var(--advent-px) 0 0 var(--advent-ink);
+}
+
+.theme-advent .advent .advent-hud__title {
+  color: var(--advent-green);
+  font: 400 26px/1 var(--advent-font-script);
+  text-shadow:
+    1px 1px 0 var(--advent-green-dark),
+    2px 2px 0 var(--advent-green-dark);
+}
+
+.theme-advent .advent-hud__stats {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.theme-advent .advent-hud__stats div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px dashed var(--advent-rule);
+}
+
+.theme-advent .advent-hud__stats dt {
+  color: var(--advent-muted);
+  font: 500 11px var(--advent-font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.theme-advent .advent-hud__stats dd {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.theme-advent .advent-hud__num {
+  font-size: 34px;
+  line-height: 1;
+  --advent-logo-extrude: 2px;
+  --advent-logo-scanline: 2px;
+}
+
+.theme-advent .advent-hud__of {
+  color: var(--advent-muted);
+  font: 400 13px var(--advent-font-mono);
+}
+
+/* Story meter: a SkiFree sprite rides along the bar to the crew's progress (--fill 0-100 set by JS).
+   Stages and captions live in METER_STAGES (js/constants/advent.js). */
+.theme-advent .advent-hud__meter {
+  --meter-scale: var(--advent-meter-scale, 2);
+  display: grid;
+  gap: 4px;
+}
+
+.theme-advent .advent-hud__stage {
+  position: relative;
+  height: calc(var(--advent-meter-sprite-h, 41px) * var(--meter-scale));
+}
+
+.theme-advent .advent-hud__sprite {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--fill, 0) * 1%);
+  translate: calc(var(--fill, 0) * -1%) 0;
+  width: calc(var(--fw) * var(--meter-scale) * 1px);
+  height: calc(var(--fh) * var(--meter-scale) * 1px);
+  background-size: calc(var(--fw) * var(--frames) * var(--meter-scale) * 1px) 100%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .theme-advent .advent-hud__sprite {
+    animation: advent-meter-frames var(--advent-meter-frame-ms, 0.5s) steps(var(--frames)) infinite;
+  }
+}
+
+@keyframes advent-meter-frames {
+  to {
+    background-position-x: calc(var(--fw) * var(--frames) * var(--meter-scale) * -1px);
+  }
+}
+
+.theme-advent .advent-hud__bar {
+  height: var(--advent-meter-height, 12px);
+  border: 2px solid var(--advent-ink);
+  background: repeating-linear-gradient(90deg, var(--advent-rule) 0 2px, transparent 2px 4px);
+}
+
+.theme-advent .advent-hud__fill {
+  width: calc(var(--fill, 0) * 1%);
+  height: 100%;
+  background: repeating-linear-gradient(
+    var(--advent-green) 0 var(--advent-card-scanline),
+    var(--advent-green-light) var(--advent-card-scanline) calc(var(--advent-card-scanline) * 2)
+  );
+}
+
+.theme-advent .advent .advent-hud__caption {
+  margin: 0;
+  color: var(--advent-muted);
+  font: 400 12px/1.4 var(--advent-font-mono);
+}
+
+.theme-advent .advent .advent-hud__about {
+  margin: 0;
+  color: var(--advent-slate);
+  font: 400 13px/1.5 var(--advent-font-body);
+}
+
+.theme-advent .advent-gate:not([href]) {
+  cursor: default;
+}
+
+.theme-advent .advent-hud__presence {
+  color: var(--advent-muted);
+  font: 400 12px/1.5 var(--advent-font-mono);
+}
+
+/* ── Notice ─────────────────────────────────────────────────────────────── */
+
+.theme-advent .advent-notice {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+}
+
+/* Headline typeface without the logo effects */
+.theme-advent .advent-notice__title {
+  color: var(--advent-blue);
+  font: italic 900 var(--advent-notice-title-size) / 1.1 var(--advent-font-logo);
+}
+
+.theme-advent .advent-login {
+  margin-bottom: 1.5rem;
+}
+
+/* ── Slope ──────────────────────────────────────────────────────────────── */
+
+.theme-advent .advent-slope {
+  position: relative;
+  aspect-ratio: var(--advent-slope-ratio);
+  margin-top: 2.5rem;
+}
+
+.theme-advent .advent-slope > *,
+.theme-advent .advent-gates li > * {
+  position: absolute;
+}
+
+.theme-advent .advent-gates {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.theme-advent .advent-section {
+  inset-inline: -1rem;
+  top: calc(var(--top) * 1%);
+  height: calc((var(--bottom) - var(--top)) * 1%);
+  transition: background 1s;
+}
+
+.theme-advent .advent-section[data-lit="true"] {
+  background: linear-gradient(90deg, transparent, var(--advent-glow), transparent);
+}
+
+.theme-advent .advent-sprite,
+.theme-advent .advent-gate,
+.theme-advent .advent-skier,
+.theme-advent .advent-crowd {
+  left: calc(var(--x) * 1%);
+  top: calc(var(--y) * 1%);
+  translate: -50% -50%;
+  image-rendering: pixelated;
+}
+
+.theme-advent .advent-tracks {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.theme-advent .advent-tracks polyline {
+  fill: none;
+  stroke: var(--advent-track);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+}
+
+/* SkiFree sprites (images/advent/sprites/, sliced by scripts/slice-advent-sprites.js) render at their
+   native pixel size and scale up by whole numbers so the pixels stay square. */
+.theme-advent .advent-px {
+  display: block;
+  max-width: none;
+  image-rendering: pixelated;
+}
+
+.theme-advent .advent-sprite,
+.theme-advent .advent-skier,
+.theme-advent .advent-crowd {
+  scale: var(--advent-sprite-scale);
+  pointer-events: none;
+}
+
+@media (min-width: 600px) {
+  .myspace.theme-advent {
+    --advent-sprite-scale: 2;
+  }
+}
+
+.theme-advent .advent .advent-credit {
+  margin-top: 2rem;
+  color: var(--advent-muted);
+  font: 400 11px var(--advent-font-mono);
+  text-align: center;
+}
+
+/* Tree lights in lit sections (positions are in sprite pixels, before scaling) */
+.theme-advent
+  .advent-sprite[data-lit="true"]:is(
+    .advent-sprite--tree,
+    .advent-sprite--tree-2,
+    .advent-sprite--tree-big
+  )::after {
+  content: "";
+  position: absolute;
+  left: 40%;
+  top: 30%;
+  width: 2px;
+  height: 2px;
+  background: #ff0000;
+  box-shadow:
+    5px 3px 0 #ffcc00,
+    -4px 8px 0 #00ccff,
+    3px 11px 0 #ff00ff,
+    8px 9px 0 #ffcc00;
+  animation: advent-twinkle 1.2s steps(2) infinite;
+}
+
+/* Background critters: a frame strip walks across the slope */
+.theme-advent .advent-critter {
+  left: 0;
+  top: calc(var(--y) * 1%);
+  width: calc(var(--fw) * 1px);
+  height: calc(var(--fh) * 1px);
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  scale: var(--advent-sprite-scale);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.theme-advent .advent-critter--dog-walk {
+  background-image: url("/images/advent/sprites/dog-walk.png");
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .theme-advent .advent-critter {
+    animation:
+      advent-frames 0.4s steps(var(--frames)) infinite,
+      advent-cross calc(var(--duration) * 1s) linear calc(var(--delay) * 1s) infinite;
+  }
+}
+
+@keyframes advent-frames {
+  to {
+    background-position-x: calc(var(--fw) * var(--frames) * -1px);
+  }
+}
+
+@keyframes advent-cross {
+  0% {
+    left: 0;
+    opacity: 0;
+  }
+  4%,
+  96% {
+    opacity: 1;
+  }
+  100% {
+    left: calc(100% - var(--fw) * 1px);
+    opacity: 0;
+  }
+}
+
+/* ── Gates ──────────────────────────────────────────────────────────────── */
+
+.theme-advent .advent a.advent-gate {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: end;
+  justify-items: center;
+  width: var(--advent-gate-width);
+  height: var(--advent-gate-height);
+  color: var(--advent-ink);
+  text-decoration: none;
+  --flag-color: var(--advent-flag-red);
+}
+
+.theme-advent .advent a.advent-gate[data-flag="blue"] {
+  --flag-color: var(--advent-flag-blue);
+}
+
+.theme-advent .advent-gate:focus-visible {
+  outline: 2px dashed var(--advent-ink);
+  outline-offset: 2px;
+}
+
+.theme-advent .advent-gate__flag {
+  position: relative;
+  width: 2px;
+  height: 100%;
+  background: var(--advent-ink);
+}
+
+.theme-advent .advent-gate__flag::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: var(--advent-flag-width);
+  height: var(--advent-flag-height);
+  background: var(--flag-color);
+  transform-origin: 0 50%;
+}
+
+.theme-advent .advent-gate__flag--left::after {
+  left: 2px;
+}
+
+.theme-advent .advent-gate__flag--right::after {
+  right: 2px;
+  transform-origin: 100% 50%;
+}
+
+/* Date number: logo type in the gate's flag color */
+.theme-advent .advent-gate__num {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  translate: -50% 0;
+  color: var(--flag-color);
+  font: italic 900 var(--advent-gate-num-size) / 1 var(--advent-font-logo);
+}
+
+/* Not open yet: flags stay full color, the number goes pale */
+.theme-advent .advent-gate[data-state="locked"] .advent-gate__num {
+  color: var(--advent-gate-locked-num, #b9c4cf);
+}
+
+.theme-advent .advent-gate__tag {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  translate: -50% 0;
+  color: var(--advent-muted);
+  font: 500 10px var(--advent-font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* START / FINISH: the SkiFree signs, above the date number */
+.theme-advent .advent-gate__banner {
+  position: absolute;
+  bottom: calc(100% + var(--advent-gate-num-size) + 6px);
+  left: 50%;
+  translate: -50% 0;
+  scale: var(--advent-sprite-scale);
+  transform-origin: 50% 100%;
+}
+
+/* Once signed up, START lifts to leave room for the skier between it and gate 1 */
+[data-advent-view="run"] .advent-gate--kickoff .advent-gate__banner {
+  bottom: calc(100% + var(--advent-gate-num-size) + 6px + var(--advent-start-gap));
+}
+
+[data-advent-view="run"] .advent-slope {
+  margin-top: calc(2.5rem + var(--advent-start-gap));
+}
+/* Box: ribbon + pixel shading; lid is ::before, sparkles are ::after (--gift-px = pixel size) */
+.theme-advent .advent-gate__gift,
+.theme-advent .advent-day__gift {
+  --gift-px: 2px;
+  --gift-ribbon: linear-gradient(var(--advent-gold), var(--advent-gold)) 50% 0 / 20% 100% no-repeat;
+  position: relative;
+  width: var(--advent-gift-size);
+  height: var(--advent-gift-size);
+  margin-bottom: 2px;
+  background: var(--gift-ribbon), var(--advent-red);
+  border: var(--gift-px) solid var(--advent-ink);
+  box-shadow:
+    inset calc(var(--gift-px) * -2) calc(var(--gift-px) * -2) 0 var(--advent-red-dark),
+    inset var(--gift-px) var(--gift-px) 0 var(--advent-red-light);
+  image-rendering: pixelated;
+}
+
+/* Lid + bow are drawn with backgrounds so the bow rides the lid when it opens.
+   Bow is 7×3 pixels above the lid (--gift-bow / --gift-knot colors). */
+.theme-advent .advent-gate__gift::before,
+.theme-advent .advent-day__gift::before {
+  --u: var(--gift-px);
+  --bow-h: calc(var(--u) * 3);
+  --bow: var(--gift-bow, var(--advent-gold));
+  --knot: var(--gift-knot, #e0a000);
+  content: "";
+  position: absolute;
+  inset: calc(var(--u) * -3 - var(--bow-h)) calc(var(--u) * -2) auto;
+  height: calc(28% + var(--bow-h));
+  background:
+    /* knot */
+    linear-gradient(var(--knot), var(--knot)) 50% var(--u) / var(--u) calc(var(--u) * 2) no-repeat,
+    /* top row loops */ linear-gradient(var(--bow), var(--bow)) calc(50% - var(--u) * 2.5) 0 /
+      calc(var(--u) * 2) var(--u) no-repeat,
+    linear-gradient(var(--bow), var(--bow)) calc(50% + var(--u) * 2.5) 0 / calc(var(--u) * 2)
+      var(--u) no-repeat,
+    /* middle row: loop sides + tails round the knot */ linear-gradient(var(--bow), var(--bow))
+      calc(50% - var(--u) * 3) var(--u) / var(--u) var(--u) no-repeat,
+    linear-gradient(var(--bow), var(--bow)) 50% var(--u) / calc(var(--u) * 3) var(--u) no-repeat,
+    linear-gradient(var(--bow), var(--bow)) calc(50% + var(--u) * 3) var(--u) / var(--u) var(--u)
+      no-repeat,
+    /* bottom row */ linear-gradient(var(--bow), var(--bow)) 50% calc(var(--u) * 2) /
+      calc(var(--u) * 5) var(--u) no-repeat,
+    /* lid: ribbon, shadow edge, red face, ink outline */
+    linear-gradient(var(--advent-gold), var(--advent-gold)) 50% calc(100% - var(--u)) / 20%
+      calc(100% - var(--bow-h) - var(--u) * 2) no-repeat,
+    linear-gradient(var(--advent-red-dark), var(--advent-red-dark)) left var(--u) bottom var(--u) /
+      calc(100% - var(--u) * 2) var(--u) no-repeat,
+    linear-gradient(var(--advent-red), var(--advent-red)) left var(--u) bottom var(--u) /
+      calc(100% - var(--u) * 2) calc(100% - var(--bow-h) - var(--u) * 2) no-repeat,
+    linear-gradient(var(--advent-ink), var(--advent-ink)) 0 100% / 100% calc(100% - var(--bow-h))
+      no-repeat;
+  transform-origin: 0 100%;
+}
+
+/* Open: same red box, dark inside showing at the top, lid hops off, sparkles */
+.theme-advent .advent-gate[data-state="opened"] .advent-gate__gift,
+.theme-advent .advent-day__gift[data-state="opened"] {
+  background:
+    linear-gradient(var(--advent-red-dark), var(--advent-red-dark)) 0 0 / 100% 25% no-repeat,
+    var(--gift-ribbon),
+    var(--advent-red);
+}
+
+.theme-advent .advent-gate[data-state="opened"] .advent-gate__gift::before,
+.theme-advent .advent-day__gift[data-state="opened"]::before {
+  transform: translateY(calc(var(--gift-px) * -3)) rotate(-28deg);
+}
+
+.theme-advent .advent-gate[data-state="opened"] .advent-gate__gift::after,
+.theme-advent .advent-day__gift[data-state="opened"]::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--gift-px) * -4);
+  left: 50%;
+  width: var(--gift-px);
+  height: var(--gift-px);
+  background: #fff;
+  box-shadow:
+    calc(var(--gift-px) * -4) calc(var(--gift-px) * -2) 0 var(--advent-gold),
+    calc(var(--gift-px) * 3) calc(var(--gift-px) * -3) 0 var(--advent-gold),
+    calc(var(--gift-px) * 5) calc(var(--gift-px) * 1) 0 #fff,
+    calc(var(--gift-px) * -2) calc(var(--gift-px) * -5) 0 #fff;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .theme-advent .advent-gate[data-state="opened"] .advent-gate__gift::before,
+  .theme-advent .advent-day__gift[data-state="opened"]::before {
+    animation: advent-lid-pop 0.5s steps(5) both;
+  }
+
+  .theme-advent .advent-gate[data-state="opened"] .advent-gate__gift::after,
+  .theme-advent .advent-day__gift[data-state="opened"]::after {
+    animation: advent-sparkle 0.8s steps(2) infinite alternate;
+  }
+}
+
+@keyframes advent-lid-pop {
+  from {
+    transform: none;
+  }
+  50% {
+    transform: translateY(calc(var(--gift-px) * -6)) rotate(-12deg);
+  }
+}
+
+@keyframes advent-sparkle {
+  to {
+    opacity: 0.25;
+    translate: 0 calc(var(--gift-px) * -1);
+  }
+}
+
+/* Locked: flags and numbers stay full color; the gift is still under a snow mound */
+
+.theme-advent .advent-gate[data-state="locked"] .advent-gate__gift {
+  height: 10px;
+  border: 0;
+  border-top: 3px solid #c8d3de;
+  border-radius: 50% 50% 0 0;
+  background: none;
+  box-shadow: none;
+}
+
+.theme-advent .advent-gate[data-state="locked"] .advent-gate__gift::before {
+  display: none;
+}
+
+/* Torches: flags glow once their section is lit */
+.theme-advent .advent-gate[data-lit="true"] .advent-gate__flag::after {
+  box-shadow: 0 0 6px 1px var(--advent-gold);
+}
+
+/* Your skier sits just below a gate and glides to a tapped one (--ski-ms is set per trip) */
+.theme-advent .advent-skier {
+  z-index: 2;
+  margin-top: calc(var(--advent-gate-height) * var(--advent-skier-at-y));
+  margin-left: calc(var(--advent-gate-width) * var(--advent-skier-at-x));
+  transition:
+    left var(--ski-ms, 0ms) linear,
+    top var(--ski-ms, 0ms) linear,
+    margin var(--ski-ms, 0ms) linear;
+}
+
+.theme-advent .advent-skier[data-side="left"] {
+  margin-left: calc(var(--advent-gate-width) * var(--advent-skier-at-x) * -1);
+}
+
+.theme-advent .advent-skier.is-facing-right img {
+  transform: scaleX(-1);
+}
+
+/* Signed up, nothing cleared yet: just below START, centered in the start gap */
+.theme-advent .advent-skier[data-side="start"] {
+  margin-top: calc(
+    (
+        var(--advent-gate-height) / 2 + var(--advent-gate-num-size) + 6px +
+          var(--advent-start-gap) / 2
+      ) *
+      -1
+  );
+  margin-left: 0;
+}
+
+/* Waiting skier: parked above the START sign */
+.theme-advent .advent-skier.is-waiting {
+  margin-top: calc(
+    (var(--advent-gate-height) / 2 + var(--advent-gate-num-size) + 6px) * -1 -
+      var(--advent-skier-wait-lift) * var(--advent-sprite-scale)
+  );
+  margin-left: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .theme-advent .advent-skier.is-waiting {
+    animation: advent-skier-in var(--advent-skier-in-ms) steps(14) both;
+  }
+
+  .theme-advent .advent-gate[data-signup="true"] .advent-gate__banner {
+    animation: advent-start-bob 0.7s steps(2) infinite alternate;
+  }
+}
+
+/* transform sits inside the sprite scale, so divide to keep the distances in real pixels */
+@keyframes advent-skier-in {
+  from {
+    transform: translate(
+      calc(var(--advent-skier-in-x) / var(--advent-sprite-scale)),
+      calc(var(--advent-skier-in-y) / var(--advent-sprite-scale) * -1)
+    );
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes advent-start-bob {
+  to {
+    translate: -50% -4px;
+  }
+}
+
+/* Before joining (signed out or not signed up), only the top of the slope shows: START and the skier */
+:is([data-advent-view="intro"], [data-advent-view="waiting"]) .advent-slope-window {
+  overflow: hidden;
+  max-height: calc(var(--advent-waiting-headroom) + var(--advent-waiting-height));
+  mask-image: linear-gradient(#000 70%, transparent);
+}
+
+:is([data-advent-view="intro"], [data-advent-view="waiting"]) .advent-slope {
+  margin-top: var(--advent-waiting-headroom);
+}
+
+:is([data-advent-view="intro"], [data-advent-view="waiting"]) .advent-gates li:not(:first-child),
+:is([data-advent-view="intro"], [data-advent-view="waiting"]) .advent-tracks,
+:is([data-advent-view="intro"], [data-advent-view="waiting"]) .advent-section,
+:is([data-advent-view="intro"], [data-advent-view="waiting"]) .advent-crowd,
+.theme-advent .advent-gate[data-start="true"] .advent-gate__flag,
+.theme-advent .advent-gate[data-start="true"] .advent-gate__gift,
+.theme-advent .advent-gate[data-start="true"] .advent-gate__num {
+  visibility: hidden;
+}
+
+/* START is the sign-up button until you join; the tag sits where the date number was */
+.theme-advent .advent-gate[data-signup="true"]::after {
+  content: "Sign up";
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  translate: -50% 0;
+  padding: 2px 8px;
+  background: var(--advent-green-ink);
+  color: #fff;
+  font: 600 11px/1.4 var(--advent-font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.theme-advent .advent-gate[data-signup="true"]:hover::after,
+.theme-advent .advent-gate[data-signup="true"]:focus-visible::after {
+  background: var(--advent-green-ink-hover);
+}
+
+/* The Yeti, fixed to the viewport, slides partway in from the left or right edge */
+.theme-advent .advent-yeti-peek {
+  position: fixed;
+  top: var(--peek-top, 40vh);
+  left: 0;
+  z-index: 40;
+  pointer-events: none;
+  translate: -100% 0;
+  transition: translate var(--advent-yeti-peek-ms) steps(4);
+}
+
+.theme-advent .advent-yeti-peek img {
+  zoom: var(--advent-yeti-scale);
+}
+
+.theme-advent .advent-yeti-peek.is-peeking {
+  translate: calc(var(--advent-yeti-peek-show) - 100%) 0;
+}
+
+/* The sprite faces right, so mirror it on the right edge to face into the page */
+.theme-advent .advent-yeti-peek[data-edge="right"] {
+  left: auto;
+  right: 0;
+  translate: 100% 0;
+}
+
+.theme-advent .advent-yeti-peek[data-edge="right"] img {
+  transform: scaleX(-1);
+}
+
+.theme-advent .advent-yeti-peek[data-edge="right"].is-peeking {
+  translate: calc(100% - var(--advent-yeti-peek-show)) 0;
+}
+
+.theme-advent .advent-yeti-peek.is-moving {
+  transition: none;
+}
+
+.theme-advent .advent-skier[hidden],
+.theme-advent .advent-crowd[hidden] {
+  display: none;
+}
+
+.theme-advent .advent-crowd {
+  display: flex;
+  margin-top: calc(var(--advent-gate-height) * -1.1);
+  transform-origin: 50% 100%;
+}
+
+.theme-advent .advent-crowd__skier + .advent-crowd__skier {
+  margin-left: -8px;
+}
+
+/* Today: waving flags + bouncing gift */
+@media (prefers-reduced-motion: no-preference) {
+  .theme-advent .advent-gate[data-state="today"] .advent-gate__flag::after {
+    animation: advent-wave 0.6s steps(2) infinite alternate;
+  }
+
+  .theme-advent .advent-gate[data-state="today"] .advent-gate__gift {
+    animation: advent-bounce 0.9s steps(3) infinite alternate;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-advent .advent-sprite::after {
+    animation: none !important;
+  }
+}
+
+@keyframes advent-wave {
+  to {
+    transform: scaleX(0.7) skewY(-8deg);
+  }
+}
+
+@keyframes advent-bounce {
+  to {
+    translate: 0 -4px;
+  }
+}
+
+@keyframes advent-twinkle {
+  to {
+    filter: hue-rotate(120deg);
+  }
+}
+
+/* ── View Transition: tapped gift ↔ day page hero ───────────────────────── */
+
+.theme-advent .advent-gate.is-opening .advent-gate__gift,
+.theme-advent .advent-day__gift {
+  view-transition-name: advent-gift;
+}
+
+::view-transition-group(advent-gift) {
+  animation-duration: var(--advent-transition-duration, 0.45s);
+}
+
+/* ── Day page: same pixel accents, calmer layout ────────────────────────── */
+
+.theme-advent .advent.advent-day,
+.theme-advent .advent.advent-join {
+  max-width: var(--advent-day-width);
+  color: var(--advent-slate);
+}
+
+.theme-advent .advent:is(.advent-day, .advent-join) :is(h1, h2, h3) {
+  color: var(--advent-slate);
+}
+
+/* The day and sign-up pages lean Christmas: green actions and links, red numbers */
+.theme-advent .advent:is(.advent-day, .advent-join) a:not(.advent-logo, .advent-button),
+.theme-advent .advent:is(.advent-day, .advent-join) :is(.advent-link, .advent-howto summary) {
+  color: var(--advent-green-ink);
+}
+
+.theme-advent .advent:is(.advent-day, .advent-join) .advent-button {
+  background: var(--advent-green-ink);
+}
+
+.theme-advent .advent:is(.advent-day, .advent-join) .advent-button:hover:not(:disabled) {
+  background: var(--advent-green-ink-hover);
+}
+
+/* Sign up stays logo blue */
+.theme-advent .advent.advent-join .advent-join__submit {
+  background: var(--advent-blue);
+}
+
+.theme-advent .advent.advent-join .advent-join__submit:hover:not(:disabled) {
+  background: var(--advent-blue-light);
+}
+
+.theme-advent .advent-day__head {
+  display: flex;
+  gap: 1.5rem;
+  align-items: center;
+  margin: 2.5rem 0 2rem;
+}
+
+.theme-advent .advent-day__gift {
+  --gift-px: 3px;
+  flex-shrink: 0;
+  width: var(--advent-hero-gift-size);
+  height: var(--advent-hero-gift-size);
+  margin-top: 14px;
+}
+
+.theme-advent .advent-day__gift::before {
+  inset: calc(var(--gift-px) * -5 - var(--bow-h)) calc(var(--gift-px) * -3) auto;
+}
+
+.theme-advent .advent-day__gift[data-state="opened"]::before {
+  transform: translateY(calc(var(--gift-px) * -3)) rotate(-16deg);
+}
+
+.theme-advent .advent-day__gift[data-state="locked"] {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+.theme-advent .advent-day__date {
+  color: var(--advent-muted);
+  font: 500 12px var(--advent-font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.theme-advent .advent .advent-day__title {
+  margin: 0.15rem 0 0.25rem;
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.theme-advent .advent-day__sub {
+  color: var(--advent-muted);
+  font-size: 16px;
+}
+
+.theme-advent .advent-day__body {
+  display: grid;
+  gap: 1.5rem;
+}
+
+/* Panels + cards: ink border with a scanlined extrude behind, like the logo.
+   ::before is the extrude, ::after is the paper face + border, both under the content. */
+.theme-advent :is(.advent-panel, .advent-option, .advent-card) {
+  position: relative;
+  isolation: isolate;
+  border: 2px solid transparent;
+}
+
+.theme-advent :is(.advent-panel, .advent-option, .advent-card)::before,
+.theme-advent :is(.advent-panel, .advent-option, .advent-card)::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+}
+
+.theme-advent :is(.advent-panel, .advent-option, .advent-card)::before {
+  translate: var(--advent-card-extrude) var(--advent-card-extrude);
+  background: repeating-linear-gradient(
+    180deg,
+    var(--advent-card-frame) 0 var(--advent-card-scanline),
+    var(--advent-card-frame-light) var(--advent-card-scanline)
+      calc(var(--advent-card-scanline) + 1px)
+  );
+}
+
+.theme-advent :is(.advent-panel, .advent-option, .advent-card)::after {
+  border: 2px solid var(--advent-card-border, var(--advent-card-frame));
+  background: var(--advent-paper);
+}
+
+.theme-advent .advent-panel,
+.theme-advent .advent-option {
+  padding: 1.25rem 1.35rem;
+}
+
+.theme-advent .advent .advent-panel h2 {
+  margin-bottom: 0.4rem;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.theme-advent .advent-panel p + p,
+.theme-advent .advent-panel p + .advent-button,
+.theme-advent .advent-panel p + .advent-wrapped {
+  margin-top: 0.75rem;
+}
+
+.theme-advent .advent-panel--done {
+  --advent-card-frame: var(--advent-red);
+  --advent-card-frame-light: var(--advent-red-light);
+}
+
+.theme-advent .advent-panel__actions {
+  display: flex;
+  gap: 1.25rem;
+  align-items: center;
+  margin-top: 1rem;
+}
+
+.theme-advent .advent-wrapped {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.theme-advent .advent-wrapped a {
+  display: inline-block;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--advent-rule);
+  font: 500 12px var(--advent-font-mono);
+  text-decoration: none;
+}
+
+.theme-advent .advent-wrapped a:hover {
+  border-color: var(--advent-blue);
+}
+
+/* Level picker: rubber stamps */
+.theme-advent .advent-levels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.theme-advent .advent .advent-levels legend {
+  float: left;
+  margin-right: 0.5rem;
+  color: var(--advent-muted);
+  font: 500 11px var(--advent-font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.theme-advent .advent-stamp {
+  cursor: pointer;
+}
+
+.theme-advent .advent-stamp input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.theme-advent .advent-stamp span {
+  display: inline-block;
+  padding: 0.35rem 0.9rem;
+  border: 1.5px solid var(--advent-ink);
+  border-radius: 999px;
+  box-shadow: 0 2px 0 var(--advent-ink);
+  font: 600 12px var(--advent-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.theme-advent .advent-stamp input:checked + span {
+  border-color: var(--advent-stamp-color);
+  box-shadow:
+    0 0 0 2px var(--advent-paper),
+    0 0 0 4px var(--advent-stamp-color);
+  color: var(--advent-stamp-color);
+  transform: translateY(2px) rotate(var(--advent-stamp-tilt));
+}
+
+.theme-advent .advent-stamp input:focus-visible + span {
+  outline: 2px dashed var(--advent-ink);
+  outline-offset: 5px;
+}
+
+.theme-advent .advent-options {
+  display: grid;
+  gap: 1.25rem;
+}
+
+@media (min-width: 600px) {
+  .theme-advent .advent-options[data-count="2"] {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.theme-advent .advent-option {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.theme-advent .advent .advent-option__name {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.theme-advent .advent-option__amount {
+  color: var(--advent-red);
+  font: 700 30px/1.1 var(--advent-font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.theme-advent .advent-option__detail {
+  color: var(--advent-muted);
+  font-size: 14px;
+}
+
+.theme-advent .advent-option__low {
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--advent-green);
+  color: var(--advent-ink);
+  font-size: 14px;
+}
+
+.theme-advent .advent-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.theme-advent .advent-chips li {
+  padding: 0.1rem 0.45rem;
+  background: var(--advent-snow);
+  color: var(--advent-muted);
+  font: 500 10px var(--advent-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.theme-advent .advent-howto {
+  border-top: 1px solid var(--advent-rule);
+  padding-top: 0.5rem;
+  font-size: 14px;
+}
+
+.theme-advent .advent-howto summary {
+  color: var(--advent-blue);
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.theme-advent .advent-howto p {
+  margin-top: 0.4rem;
+  color: var(--advent-muted);
+}
+
+.theme-advent .advent-option__actions {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin-top: auto;
+  padding-top: 0.75rem;
+}
+
+.theme-advent .advent-option__actions .advent-button {
+  margin-left: auto;
+}
+
+.theme-advent .advent-own {
+  justify-self: center;
+  font-size: 14px;
+}
+
+.theme-advent .advent-presence {
+  color: var(--advent-muted);
+  font: 400 12px var(--advent-font-mono);
+  text-align: center;
+}
+
+/* ── Join page ──────────────────────────────────────────────────────────── */
+
+/* Logo type with the colors reversed: green scanline word, blue extrude */
+.theme-advent .advent .advent-join__title {
+  margin: 0.5rem 0 0;
+  font-size: var(--advent-join-title-size, clamp(44px, 11vw, 64px));
+  line-height: 1;
+  --advent-logo-fill: var(--advent-green);
+  --advent-logo-fill-light: var(--advent-green-light);
+  --advent-logo-shadow: var(--advent-blue);
+}
+
+/* The scanline fill only paints inside the box, so leave room for descenders (the g in "Sign up") */
+.theme-advent .advent-join__title .advent-logo__big {
+  padding-bottom: 0.2em;
+}
+
+.theme-advent .advent .advent-join__intro {
+  margin: 1rem 0 2rem;
+  color: var(--advent-muted);
+  font-size: 16px;
+}
+
+/* Yeti chase banner: the skier cross-country skis left to right with the Yeti behind, then stops at
+   the right edge with his arms up before the loop restarts. All frames face right as drawn. */
+.theme-advent .advent-chase {
+  --advent-chase-scale: 2;
+  --advent-chase-duration: 8s;
+  --advent-chase-gap: 36px;
+  position: relative;
+  height: calc(43px * var(--advent-chase-scale) + 12px);
+  margin: 0 0 0.75rem;
+  overflow: hidden;
+  border-bottom: 2px dashed var(--advent-track);
+}
+
+.theme-advent .advent-chase__pack {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  display: flex;
+  align-items: flex-end;
+  gap: calc(var(--advent-chase-gap) + 16px * var(--advent-chase-scale));
+  /* Scaled sprites spill past their boxes; keep them inside the banner at the finish */
+  padding-inline: calc(16px * (var(--advent-chase-scale) - 1));
+  translate: -50% 0;
+}
+
+.theme-advent .advent-chase__yeti,
+.theme-advent .advent-chase__skier {
+  scale: var(--advent-chase-scale);
+  transform-origin: 50% 100%;
+}
+
+.theme-advent .advent-chase__yeti,
+.theme-advent .advent-chase__xc,
+.theme-advent .advent-chase__escaped {
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+/* 4 frames, 32x43 cells */
+.theme-advent .advent-chase__yeti {
+  width: 32px;
+  height: 43px;
+  background-image: url("/images/advent/sprites/yeti-chase.png");
+}
+
+.theme-advent .advent-chase__skier {
+  position: relative;
+  width: 28px;
+  height: 31px;
+}
+
+.theme-advent .advent-chase__skier > span {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50% 0;
+}
+
+/* 3 frames, 23x26 cells */
+.theme-advent .advent-chase__xc {
+  width: 23px;
+  height: 26px;
+  background-image: url("/images/advent/sprites/skier-xc.png");
+}
+
+.theme-advent .advent-chase__escaped {
+  width: 28px;
+  height: 31px;
+  background-image: url("/images/advent/sprites/skier-arms-up.png");
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .theme-advent .advent-chase__pack {
+    animation: advent-chase var(--advent-chase-duration) linear infinite;
+  }
+
+  .theme-advent .advent-chase__yeti {
+    animation: advent-yeti-frames 0.6s steps(4) infinite;
+  }
+
+  .theme-advent .advent-chase__xc {
+    animation:
+      advent-xc-frames 0.45s steps(3) infinite,
+      advent-chase-hide var(--advent-chase-duration) steps(1) infinite;
+  }
+
+  .theme-advent .advent-chase__escaped {
+    animation: advent-chase-show var(--advent-chase-duration) steps(1) infinite;
+  }
+}
+
+/* Crossing takes the first 82% of the loop; the rest is the arms-up finish (keep the three in sync) */
+@keyframes advent-chase {
+  0% {
+    left: 0;
+    translate: -100% 0;
+  }
+  82%,
+  100% {
+    left: 100%;
+    translate: -100% 0;
+  }
+}
+
+@keyframes advent-chase-hide {
+  0%,
+  81% {
+    opacity: 1;
+  }
+  82%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes advent-chase-show {
+  0%,
+  81% {
+    opacity: 0;
+  }
+  82%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes advent-yeti-frames {
+  to {
+    background-position-x: -128px;
+  }
+}
+
+@keyframes advent-xc-frames {
+  to {
+    background-position-x: -69px;
+  }
+}
+
+/* Two-step flow. Only the open step shows its cards; a finished step collapses to a one-line summary.
+   The collapse rules apply only once advent-join.js sets data-flow, so without JS both steps stay open. */
+.theme-advent .advent-step {
+  margin: 0 0 1.5rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px dashed var(--advent-rule);
+  scroll-margin-top: 1rem;
+}
+
+.theme-advent .advent-step:last-child {
+  border-bottom: 0;
+}
+
+.theme-advent .advent-step__head {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  margin-bottom: 1.25rem;
+}
+
+/* Step number in the logo type */
+.theme-advent .advent-step__num {
+  flex-shrink: 0;
+  width: 1em;
+  font-size: var(--advent-step-num-size);
+  line-height: 0.9;
+  text-align: center;
+  --advent-logo-extrude: 3px;
+  --advent-logo-scanline: 2px;
+}
+
+.theme-advent .advent .advent-step__title {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.theme-advent .advent .advent-step__help,
+.theme-advent .advent .advent-step__summary {
+  margin-top: 0.25rem;
+  color: var(--advent-muted);
+  font-size: 15px;
+}
+
+.theme-advent .advent-step__summary strong,
+.theme-advent .advent-step__summary [data-summary-text] {
+  color: var(--advent-red);
+  font-weight: 600;
+}
+
+.theme-advent .advent-step__summary .advent-link {
+  margin-left: 0.5rem;
+}
+
+.theme-advent .advent-step__body {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.theme-advent .advent-step__body fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.theme-advent .advent-join__form[data-flow] .advent-step[data-open="false"] .advent-step__body {
+  display: none;
+}
+
+.theme-advent .advent-join__form[data-flow] .advent-step[data-done="true"] .advent-step__help {
+  display: none;
+}
+
+.theme-advent .advent-join__form[data-flow] .advent-step[data-done="true"] .advent-step__head {
+  margin-bottom: 0;
+}
+
+.theme-advent .advent-join__form[data-flow] .advent-step[data-open="false"][data-done="false"] {
+  opacity: 0.45;
+}
+
+.theme-advent .advent-join__finish {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 2rem;
+}
+
+.theme-advent .advent-join__reminder {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  flex: 1 1 280px;
+}
+
+.theme-advent .advent-join__reminder .advent-toggle {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.theme-advent .advent .advent-join__hint {
+  color: var(--advent-muted);
+  font-size: 13px;
+}
+
+.theme-advent .advent-cards {
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 600px) {
+  .theme-advent .advent-cards {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.theme-advent .advent-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 1rem 1.1rem 1.1rem;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.theme-advent .advent-card input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.theme-advent .advent-card:hover {
+  --advent-card-extrude: 7px;
+}
+
+/* Picked: rubber stamp in red, extrude turns red too */
+.theme-advent .advent-card:has(input:checked) {
+  --advent-card-frame: var(--advent-red);
+  --advent-card-frame-light: var(--advent-red-light);
+  --advent-card-border: var(--advent-stamp-color);
+  transform: translateY(2px) rotate(calc(var(--advent-stamp-tilt) / 2));
+}
+
+.theme-advent .advent-card:has(input:focus-visible) {
+  outline: 2px dashed var(--advent-ink);
+  outline-offset: 9px;
+}
+
+.theme-advent .advent-card__label {
+  color: var(--advent-green);
+  font-family: var(--advent-font-script);
+  font-size: 32px;
+  line-height: 1;
+  text-shadow:
+    1px 1px 0 var(--advent-green-dark),
+    2px 2px 0 var(--advent-green-dark);
+}
+
+.theme-advent .advent-card:has(input:checked) .advent-card__label {
+  color: var(--advent-red);
+  text-shadow:
+    1px 1px 0 var(--advent-red-dark),
+    2px 2px 0 var(--advent-red-dark);
+}
+
+.theme-advent .advent-card__kind {
+  margin: 0.5rem 0 0.15rem;
+  font: 500 11px var(--advent-font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.theme-advent .advent-card__blurb {
+  color: var(--advent-muted);
+  font-size: 14px;
+}
+
+.theme-advent .advent-card__samples {
+  margin-top: auto;
+  padding-top: 0.5rem;
+  color: var(--advent-ink);
+  font: 400 12px var(--advent-font-mono);
+}
+
+.theme-advent .advent-join__submit {
+  font-size: 16px;
+  padding: 0.85rem 1.6rem;
+}

@@ -1,0 +1,152 @@
+// Yeti, Set, Go (December advent calendar) display config. Server-side (CommonJS); the client gets what it needs through the page payload.
+// Event, track (category) and level names live only here so they can change without a migration.
+
+const EVENT_NAME = "Yeti, Set, Go";
+// Awarded once on sign-up; seeded per year in sql/<year>_11_28_advent_signup_achievement.sql
+const signupAchievementKey = (year) => `advent_${year}_signed_up`;
+
+const CATEGORIES = {
+  strength: {
+    label: "Santa",
+    kind: "Strength",
+    blurb: "Squats, pushups, planks. Bodyweight moves that build muscle.",
+    // Exercise keys shown as examples on the sign-up page (first one also shows the level amounts)
+    samples: ["squats", "pushups"],
+  },
+  cardio: {
+    label: "Reindeer",
+    kind: "Cardio",
+    blurb: "Jumping jacks, dancing, intervals. Gets your heart going.",
+    samples: ["jumping_jacks", "dance_party"],
+  },
+  general: {
+    label: "Elf",
+    kind: "General fitness",
+    blurb: "A mix of core, balance, mobility and short circuits.",
+    samples: ["knee_to_elbow", "single_leg_balance"],
+  },
+};
+
+const LEVELS = {
+  1: { label: "Nice", blurb: "Easy going. Good for getting started or a busy day." },
+  2: { label: "Jolly", blurb: "A solid little workout." },
+  3: { label: "Extra Merry", blurb: "You'll feel it." },
+};
+
+const EQUIPMENT = {
+  chair: "Chair",
+  step: "Step",
+  stairs: "Stairs",
+  bottles: "Water bottles",
+};
+
+// Group-goal checkpoints, in order (each lights a section of the slope); names are used in notifications
+const SECTIONS = [
+  { name: "the first checkpoint", days: [1, 6] },
+  { name: "the halfway mark", days: [7, 12] },
+  { name: "the last checkpoint", days: [13, 18] },
+  { name: "the bottom of the mountain", days: [19, 24] },
+];
+
+// Gate positions on the slope, as % of scene width (x) and height (y). Tweak freely.
+const GATES = {
+  1: { x: 50, y: 2.5 },
+  2: { x: 24, y: 6.5 },
+  3: { x: 70, y: 11 },
+  4: { x: 42, y: 14.5 },
+  5: { x: 82, y: 19 },
+  6: { x: 58, y: 22.5 },
+  7: { x: 20, y: 27 },
+  8: { x: 64, y: 31 },
+  9: { x: 36, y: 34.5 },
+  10: { x: 78, y: 39 },
+  11: { x: 50, y: 42.5 },
+  12: { x: 18, y: 47 },
+  13: { x: 60, y: 50.5 },
+  14: { x: 84, y: 55 },
+  15: { x: 34, y: 59 },
+  16: { x: 70, y: 62.5 },
+  17: { x: 26, y: 67 },
+  18: { x: 52, y: 70.5 },
+  19: { x: 80, y: 75 },
+  20: { x: 38, y: 79 },
+  21: { x: 66, y: 82.5 },
+  22: { x: 20, y: 87 },
+  23: { x: 56, y: 91 },
+  24: { x: 50, y: 97 },
+};
+
+// Scenery: [x, y, sprite]. sprite = a file name in images/advent/sprites/. Trees in lit sections get lights.
+const SCENERY = [
+  [8, 3, "tree"],
+  [90, 4, "tree-2"],
+  [94, 10, "tree-big"],
+  [6, 12, "rock"],
+  [30, 17, "mogul-small"],
+  [6, 20, "tree"],
+  [94, 26, "tree"],
+  [40, 26, "mogul"],
+  [8, 33, "tree-2"],
+  [92, 34, "stump"],
+  [26, 40, "mogul"],
+  [94, 44, "tree-big"],
+  [6, 54, "tree-dead"],
+  [36, 46, "mogul-small"],
+  [94, 48, "tree"],
+  [74, 52, "rock"],
+  [10, 62, "tree"],
+  [48, 64, "mogul"],
+  [94, 66, "tree-2"],
+  [8, 72, "tree-big"],
+  [94, 82, "tree"],
+  [80, 88, "mogul-small"],
+  [6, 80, "stump"],
+  [30, 94, "tree"],
+  [88, 95, "tree-big"],
+  [8, 96, "tree-2"],
+];
+
+// Background critters: sprite strip, frame count, row (% of height), seconds per crossing, start delay
+const CRITTERS = [
+  { sprite: "dog-walk", frames: 2, y: 24.5, duration: 26, delay: 2 },
+  { sprite: "dog-walk", frames: 2, y: 64.5, duration: 34, delay: 14 },
+];
+
+// Crew stats meter: the stage shown once the crew reaches `from` % of the group target.
+// Sprites are strips from scripts/slice-advent-sprites.js; 2-frame stages animate.
+const METER_STAGES = [
+  { from: 0, sprite: "meter-teeth", frames: 2, label: "The Yeti is picking his teeth" },
+  { from: 10, sprite: "meter-eat-4", frames: 1, label: "The Yeti swallowed a skier" },
+  { from: 25, sprite: "meter-eat-3", frames: 1, label: "The skier is climbing out" },
+  { from: 40, sprite: "meter-eat-2", frames: 1, label: "The skier is halfway out" },
+  { from: 55, sprite: "meter-eat-1", frames: 1, label: "The skier is almost free" },
+  { from: 75, sprite: "meter-stab", frames: 1, label: "The skier is fighting back" },
+  { from: 100, sprite: "meter-jump", frames: 2, label: "We escaped the Yeti" },
+];
+
+function formatAmount(exercise, level) {
+  const n = exercise[`level_${level}`];
+  const units = {
+    reps: n === 1 ? "rep" : "reps",
+    seconds: "sec",
+    minutes: "min",
+    songs: n === 1 ? "song" : "songs",
+    rounds: n === 1 ? "round" : "rounds",
+  };
+  const perSide = exercise.per_side ? ` per ${exercise.per_side}` : "";
+  return `${n} ${units[exercise.unit]}${perSide}`;
+}
+
+module.exports = {
+  EVENT_NAME,
+  CATEGORIES,
+  LEVELS,
+  EQUIPMENT,
+  SECTIONS,
+  GATES,
+  SCENERY,
+  CRITTERS,
+  METER_STAGES,
+  signupAchievementKey,
+  formatAmount,
+};

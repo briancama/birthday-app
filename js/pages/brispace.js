@@ -4,8 +4,8 @@ import { YTMNDEasterEgg } from "../components/ytmnd-easter-egg.js";
 import { appState } from "../app.js";
 
 class BrispacePage extends BasePage {
-  constructor() {
-    super({ requiresAuth: false });
+  constructor(options = {}) {
+    super({ requiresAuth: false, ...options });
     this.ytmndEgg = null;
   }
 

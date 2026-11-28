@@ -206,8 +206,16 @@ async function createAndDeliverNotification({
   return { notification: inserted, push, payload };
 }
 
+// Push without an inbox row, for nudges that would only clutter the Account Center.
+async function sendPushOnly({ userId, type, title = "", body = "", url = "", data = {} }) {
+  if (!userId) throw new Error("userId is required");
+  const payload = buildNotificationPayload({ type, title, body, url, data });
+  return sendPushToSubscriptions(userId, payload, null);
+}
+
 module.exports = {
   createAndDeliverNotification,
+  sendPushOnly,
   ensureWebPushConfigured,
   getVapidConfig,
 };
