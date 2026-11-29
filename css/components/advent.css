@@ -88,7 +88,9 @@
   --advent-logo-extrude: 3px;
   --advent-logo-scanline: 3px;
   --advent-script-scale: 0.42;
-  --advent-script-tilt: 0deg;
+  --advent-script-tilt: -5deg;
+  /* Extra space under the lockup so the tilted script's low end clears what follows */
+  --advent-logo-tilt-room: 0.14em;
   /* How far the script hangs past the big word, and how far below it */
   --advent-script-overhang: 1.1em;
   --advent-script-drop: -0.18em;
@@ -189,7 +191,7 @@
   position: relative;
   display: block;
   width: max-content;
-  margin: 1.25rem auto 0.25rem;
+  margin: 1.25rem auto calc(0.25rem + var(--advent-logo-tilt-room));
   padding-right: var(--advent-script-overhang);
   font-size: var(--advent-logo-size);
   line-height: 0.85;
@@ -239,7 +241,7 @@
 }
 
 .theme-advent .advent .advent-logo--small {
-  margin: 0;
+  margin: 0 0 var(--advent-logo-tilt-room);
   font-size: var(--advent-logo-small-size);
   --advent-logo-extrude: 2px;
   --advent-logo-scanline: 2px;

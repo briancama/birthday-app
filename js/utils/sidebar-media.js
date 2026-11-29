@@ -69,6 +69,17 @@ function getMediaCatalog() {
 
   const adCandidates = [
     {
+      // CSS-only animated promo rendered from templates/partials/advent-promo.ejs (no image)
+      id: "ad_advent",
+      type: "ad",
+      partial: "advent-promo",
+      alt: "Yeti, Set, Go: an advent calendar",
+      link: "/advent",
+      allowedAreas: ["main"],
+      audience: "both",
+      pinUntil: "2026-12-24",
+    },
+    {
       id: "ad_on_a_stick",
       type: "ad",
       src: "/images/ad_on-a-stick.png",

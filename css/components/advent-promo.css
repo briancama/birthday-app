@@ -1,0 +1,267 @@
+/* Yeti, Set, Go promo: the sign-up page's Yeti chase as a self-contained banner.
+   Pure CSS, no theme dependency. The skier and Yeti run across; the logo lockup is revealed behind
+   the Yeti, holds, then wipes away left to right just before the next lap, so the loop is seamless.
+   Markup: templates/partials/advent-promo.ejs (keep the static copy in on-a-stick.html in sync).
+   Named "promo", not "ad", so ad blockers leave it alone. */
+
+@font-face {
+  font-family: "Bodoni Moda";
+  src: url("/fonts/advent/bodoni-moda-900-italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satisfy";
+  src: url("/fonts/advent/satisfy-400.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Roboto Mono";
+  src: url("/fonts/advent/roboto-mono.woff2") format("woff2");
+  font-weight: 100 700;
+  font-display: swap;
+}
+
+/* Run progress (0 → 1) and end-of-loop wipe (0 → 1); registered so they animate */
+@property --advent-promo-x {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+@property --advent-promo-wipe {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.advent-promo {
+  /* Knobs */
+  --advent-promo-duration: 9s;
+  --advent-promo-scale: 2;
+  --advent-promo-gap: 20px;
+  --advent-promo-height: 124px;
+  --advent-promo-logo-size: clamp(30px, 12cqi, 60px);
+  --advent-promo-script-tilt: -5deg;
+  --advent-promo-bg: #ffffff;
+  --advent-promo-ink: #101418;
+  --advent-promo-blue: #0033cc;
+  --advent-promo-blue-light: #3366ff;
+  --advent-promo-blue-shadow: #00997a;
+  --advent-promo-green: #6bb713;
+  --advent-promo-green-dark: #3a6b00;
+  --advent-promo-muted: #5b6670;
+  --advent-promo-track: #9fb0c0;
+
+  container-type: inline-size;
+  display: block;
+  /* Room for the frame's hard shadow inside clipped containers */
+  padding: 0 3px 3px 0;
+  color: var(--advent-promo-ink);
+  text-align: left;
+  text-decoration: none;
+}
+
+.advent-promo__frame {
+  --advent-promo-pack-w: calc((32px + 23px) * var(--advent-promo-scale) + var(--advent-promo-gap));
+  position: relative;
+  display: block;
+  height: var(--advent-promo-height);
+  overflow: hidden;
+  background: var(--advent-promo-bg);
+  border: 2px solid var(--advent-promo-ink);
+  box-shadow: 3px 3px 0 var(--advent-promo-blue);
+}
+
+/* Snow line the pack runs along */
+.advent-promo__frame::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 8px;
+  border-bottom: 2px dashed var(--advent-promo-track);
+}
+
+/* Everything the Yeti reveals: lockup + tagline on the left, call to action on the right */
+.advent-promo__reveal {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 12px 14px;
+  clip-path: inset(
+    0 calc((100% + var(--advent-promo-pack-w)) * (1 - var(--advent-promo-x))) 0
+      calc(100% * var(--advent-promo-wipe))
+  );
+}
+
+.advent-promo__lockup {
+  position: relative;
+  display: inline-block;
+  padding-right: 1.65em;
+  font-size: var(--advent-promo-logo-size);
+  line-height: 0.85;
+}
+
+.advent-promo__big {
+  display: inline-block;
+  padding: 0 0.08em;
+  background: repeating-linear-gradient(
+    180deg,
+    var(--advent-promo-blue) 0 2px,
+    var(--advent-promo-blue-light) 2px 3px
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font:
+    italic 900 1em/0.85 "Bodoni Moda",
+    "Bodoni 72",
+    Didot,
+    Georgia,
+    serif;
+  letter-spacing: -0.03em;
+  transform: skewX(-6deg);
+  filter: drop-shadow(2px 2px 0 var(--advent-promo-blue-shadow))
+    drop-shadow(1px 1px 0 var(--advent-promo-ink));
+}
+
+.advent-promo__script {
+  position: absolute;
+  right: 0;
+  bottom: -0.26em;
+  color: var(--advent-promo-green);
+  font:
+    400 0.6em/1 "Satisfy",
+    "Brush Script MT",
+    cursive;
+  white-space: nowrap;
+  transform: rotate(var(--advent-promo-script-tilt));
+  text-shadow:
+    1px 1px 0 var(--advent-promo-green-dark),
+    2px 2px 0 var(--advent-promo-green-dark);
+}
+
+.advent-promo__tag,
+.advent-promo__cta {
+  font:
+    500 11px/1.3 "Roboto Mono",
+    "SFMono-Regular",
+    Menlo,
+    monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.advent-promo__tag {
+  display: block;
+  margin-top: 1em;
+  color: var(--advent-promo-muted);
+}
+
+.advent-promo__cta {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  background: var(--advent-promo-blue);
+  color: #fff;
+  font-weight: 700;
+}
+
+.advent-promo:hover .advent-promo__cta,
+.advent-promo:focus-visible .advent-promo__cta {
+  background: var(--advent-promo-blue-light);
+}
+
+.advent-promo:focus-visible {
+  outline: 2px dashed var(--advent-promo-ink);
+  outline-offset: 3px;
+}
+
+/* The chase: Yeti behind, skier ahead, both facing right as drawn. Sized (not scaled) so the
+   pack width is known for the reveal edge. */
+.advent-promo__pack {
+  position: absolute;
+  bottom: 9px;
+  left: calc(var(--advent-promo-x) * 100%);
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--advent-promo-gap);
+  /* The extra px at the end keeps the parked pack fully past the clip edge */
+  translate: calc((var(--advent-promo-x) - 1) * 100% + var(--advent-promo-x) * 4px) 0;
+}
+
+.advent-promo__yeti,
+.advent-promo__xc {
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+/* 4 frames, 32x43 cells */
+.advent-promo__yeti {
+  width: calc(32px * var(--advent-promo-scale));
+  height: calc(43px * var(--advent-promo-scale));
+  background-image: url("/images/advent/sprites/yeti-chase.png");
+  background-size: calc(128px * var(--advent-promo-scale)) 100%;
+}
+
+/* 3 frames, 23x26 cells */
+.advent-promo__xc {
+  width: calc(23px * var(--advent-promo-scale));
+  height: calc(26px * var(--advent-promo-scale));
+  background-image: url("/images/advent/sprites/skier-xc.png");
+  background-size: calc(69px * var(--advent-promo-scale)) 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .advent-promo__frame {
+    animation: advent-promo-loop var(--advent-promo-duration) linear infinite;
+  }
+
+  .advent-promo__yeti {
+    animation: advent-promo-yeti 0.6s steps(4) infinite;
+  }
+
+  .advent-promo__xc {
+    animation: advent-promo-xc 0.45s steps(3) infinite;
+  }
+}
+
+/* Run 0–55%, hold the logo to 88%, then wipe it off in pixel steps. At 100% the logo is fully
+   wiped and the pack is off the right edge; at 0% the logo is unrevealed and the pack is off the
+   left edge, so the jump between them is invisible. */
+@keyframes advent-promo-loop {
+  0% {
+    --advent-promo-x: 0;
+    --advent-promo-wipe: 0;
+  }
+  55% {
+    --advent-promo-x: 1;
+    --advent-promo-wipe: 0;
+  }
+  88% {
+    --advent-promo-x: 1;
+    --advent-promo-wipe: 0;
+    animation-timing-function: steps(8, end);
+  }
+  100% {
+    --advent-promo-x: 1;
+    --advent-promo-wipe: 1;
+  }
+}
+
+@keyframes advent-promo-yeti {
+  to {
+    background-position-x: calc(-128px * var(--advent-promo-scale));
+  }
+}
+
+@keyframes advent-promo-xc {
+  to {
+    background-position-x: calc(-69px * var(--advent-promo-scale));
+  }
+}

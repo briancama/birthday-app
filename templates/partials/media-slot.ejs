@@ -27,6 +27,14 @@
           <% } %>
           alt="<%= item.alt %>"
         />
+      <% } else if (item.partial === 'advent-promo') { %>
+        <div
+          class="sidebar-ad-block media-ad-block"
+          data-sidebar-ad-keys='<%- JSON.stringify(Array.isArray(adCatalogKeys) ? adCatalogKeys : []) %>'
+          data-is-signed-in="<%= !!isSignedIn %>"
+        >
+          <%- include('advent-promo', { adKey: item.id, linkClass: 'media-ad-link' }) %>
+        </div>
       <% } else { %>
         <% const adKey = item.type === 'ad' ? (item.id || item.src || '') : ''; %>
         <% const hasImageMaxWidth = !!item.imageMaxWidth; %>

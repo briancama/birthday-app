@@ -11,7 +11,7 @@ const CATEGORIES = {
     kind: "Strength",
     blurb: "Squats, pushups, planks. Bodyweight moves that build muscle.",
     // Exercise keys shown as examples on the sign-up page (first one also shows the level amounts)
-    samples: ["squats", "pushups"],
+    samples: ["glute_bridges", "pushups"],
   },
   cardio: {
     label: "Reindeer",
@@ -23,7 +23,7 @@ const CATEGORIES = {
     label: "Elf",
     kind: "General fitness",
     blurb: "A mix of core, balance, mobility and short circuits.",
-    samples: ["knee_to_elbow", "single_leg_balance"],
+    samples: ["full_body_circuit", "single_leg_balance"],
   },
 };
 

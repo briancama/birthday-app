@@ -74,7 +74,7 @@ class AdventJoinPage extends BrispacePage {
     const sample = this.data.samples[categoryKey || Object.keys(this.data.samples)[0]]?.[0];
     this.form.querySelectorAll("[data-level-sample]").forEach((el) => {
       el.textContent = sample
-        ? `${sample.name}: ${sample.amounts[el.dataset.levelSample - 1]}`
+        ? `${sample.name}: ${sample.amounts[el.dataset.levelSample - 1]}${sample.detail ? `, ${sample.detail}` : ""}`
         : "";
     });
 

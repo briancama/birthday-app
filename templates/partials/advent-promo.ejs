@@ -1,0 +1,25 @@
+<%# Yeti, Set, Go promo (css/components/advent-promo.css). Optional locals: adKey, linkClass. %>
+<link rel="stylesheet" href="/css/components/advent-promo.css" />
+<a
+  class="advent-promo<%= typeof linkClass !== 'undefined' && linkClass ? ' ' + linkClass : '' %>"
+  href="/advent"
+  <% if (typeof adKey !== 'undefined' && adKey) { %>data-ad-key="<%= adKey %>"<% } %>
+  aria-label="Yeti, Set, Go: an advent calendar, December 1 to 24. Sign up."
+>
+  <span class="advent-promo__frame" aria-hidden="true">
+    <span class="advent-promo__reveal">
+      <span>
+        <span class="advent-promo__lockup">
+          <span class="advent-promo__big">Yeti</span>
+          <span class="advent-promo__script">Set, Go</span>
+        </span>
+        <span class="advent-promo__tag">Advent calendar &middot; Dec 1&ndash;24</span>
+      </span>
+      <span class="advent-promo__cta">Sign up &rsaquo;</span>
+    </span>
+    <span class="advent-promo__pack">
+      <span class="advent-promo__yeti"></span>
+      <span class="advent-promo__xc"></span>
+    </span>
+  </span>
+</a>

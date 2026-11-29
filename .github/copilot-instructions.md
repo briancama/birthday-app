@@ -209,6 +209,7 @@ Always implement and call `cleanup()` in pages/components to remove event listen
 - For ad additions/edits, update `js/utils/sidebar-media.js` catalog entries with `id`, `allowedAreas`, and any overlay/audio metadata.
 - Ad creatives can optionally include `imageMaxWidth` (for example `"320px"`); when set, slot rendering constrains and centers the media block in the container.
 - Catalog entries can include `pinUntil: "YYYY-MM-DD"` to be placed first in every matching slot (area/type/audience) through that date; after it, the entry is dropped from the catalog entirely (rotation and `adKeys`), so it never blocks `ad_completionist`.
+- Catalog entries can set `partial: "advent-promo"` instead of `src` to render an animated CSS promo (`templates/partials/advent-promo.ejs` + `css/components/advent-promo.css`; the Yeti chase reveals the logo, then wipes it before the next lap). `on-a-stick.html` has a static copy of the same markup; keep them in sync. Promo class/file names avoid "ad" so blockers leave them alone.
 
 ### Walktober (2026)
 

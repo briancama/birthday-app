@@ -16,7 +16,7 @@ const DAY_PATH = /\/advent\/day\/(\d+)/;
 const SKI_SPEED = 0.9;
 const SKI_MIN_MS = 350;
 const SKI_MAX_MS = 1400;
-const INTRO = `December is a busy month whether the weather gets bad and staying active can easily fall by the wayside. So here at brispace we're putting a little something on your calendar. Each day from December 1–24, open up a new workout challenge, with just 5–15 minutes of exercise to fit into your day. Choose the kind of workout or fitness goal that suits you, and tackle it at your own pace. Miss a day? You can always catch up. There's no competition here, but once you're in keep up or else you'll fall behind and the Yeti will catch us all.`;
+const INTRO = `December is a busy month where the weather gets bad and staying active can easily fall by the wayside. So here at brispace we're putting a little something on your calendar. Each day from December 1–24, open up a new workout challenge, with just 5–15 minutes of exercise to fit into your day. Choose the kind of workout or fitness goal that suits you, and tackle it at your own pace. Miss a day? You can always catch up. There's no competition here, but once you're in keep up or else you'll fall behind and the Yeti will catch us all.`;
 // The Yeti peeks in from a random page edge every so often before someone signs up
 const PEEK_EVERY_MS = [7000, 13000];
 const PEEK_SHOW_MS = 2600;
