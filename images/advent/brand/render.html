@@ -1,0 +1,240 @@
+<!doctype html>
+<!-- Dev-only render sheet for Yeti, Set, Go brand images. Open /images/advent/brand/render.html and
+     screenshot each #id at its exact size (og.png 1200x630, icon-*.png). Sources: SkiFree sprites. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Yeti, Set, Go brand render</title>
+    <link rel="stylesheet" href="/css/components/advent-promo.css" />
+    <style>
+      body {
+        margin: 0;
+        padding: 24px;
+        display: grid;
+        gap: 24px;
+        justify-items: start;
+        background: #ddd;
+      }
+      .px {
+        display: block;
+        image-rendering: pixelated;
+      }
+      /* ?only=<id>: just that asset at 0,0 (for headless screenshots) */
+      body.solo {
+        padding: 0;
+        display: block;
+        background: none;
+      }
+      body.solo > :not(.on) {
+        display: none;
+      }
+      /* &layer=yeti: sprite only on a transparent background; &layer=bg: background only */
+      body.layer-yeti .icon {
+        background: none;
+      }
+      body.layer-bg .icon img {
+        visibility: hidden;
+      }
+
+      /* ── Social share card ── */
+      #og {
+        --blue: #0033cc;
+        --track: #9fb0c0;
+        position: relative;
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+        background: #fff;
+        color: #101418;
+      }
+      #og .snow {
+        position: absolute;
+        inset: auto 0 96px;
+        border-bottom: 4px dashed var(--track);
+      }
+      #og .copy {
+        position: absolute;
+        top: 120px;
+        left: 88px;
+      }
+      #og .advent-promo__lockup {
+        font-size: 190px;
+      }
+      #og .advent-promo__big {
+        background: repeating-linear-gradient(180deg, #0033cc 0 5px, #3366ff 5px 7px);
+        -webkit-background-clip: text;
+        background-clip: text;
+        filter: drop-shadow(6px 6px 0 #00997a) drop-shadow(2px 2px 0 #101418);
+      }
+      #og .advent-promo__script {
+        color: #6bb713;
+        transform: rotate(-5deg);
+        text-shadow:
+          2px 2px 0 #3a6b00,
+          4px 4px 0 #3a6b00;
+      }
+      #og .tag {
+        margin-top: 64px;
+        color: #5b6670;
+        font:
+          500 30px/1.3 "Roboto Mono",
+          monospace;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      #og .url {
+        position: absolute;
+        left: 88px;
+        bottom: 34px;
+        color: var(--blue);
+        font:
+          700 26px/1 "Roboto Mono",
+          monospace;
+        letter-spacing: 0.06em;
+      }
+      /* Frame 1 of each strip, scaled 4x */
+      #og .yeti,
+      #og .skier {
+        position: absolute;
+        bottom: 98px;
+        background-repeat: no-repeat;
+        image-rendering: pixelated;
+      }
+      #og .yeti {
+        left: 780px;
+        width: 128px;
+        height: 172px;
+        background-image: url("/images/advent/sprites/yeti-chase.png");
+        background-size: 512px 172px;
+      }
+      #og .skier {
+        left: 980px;
+        width: 92px;
+        height: 104px;
+        background-image: url("/images/advent/sprites/skier-xc.png");
+        background-size: 276px 104px;
+      }
+      #og .tree {
+        position: absolute;
+      }
+
+      /* ── Icons: yeti on logo blue scanlines ── */
+      .icon {
+        position: relative;
+        display: grid;
+        place-items: end center;
+        overflow: hidden;
+        background: repeating-linear-gradient(
+          180deg,
+          #0033cc 0 var(--line),
+          #1f4fe6 var(--line) calc(var(--line) * 2)
+        );
+      }
+      .icon img {
+        width: calc(25px * var(--s));
+        height: calc(43px * var(--s));
+        margin-bottom: var(--drop);
+      }
+      #icon512 {
+        width: 512px;
+        height: 512px;
+        --s: 11;
+        --line: 8px;
+        --drop: 20px;
+      }
+      #icon192 {
+        width: 192px;
+        height: 192px;
+        --s: 4;
+        --line: 3px;
+        --drop: 10px;
+      }
+      #icon180 {
+        width: 180px;
+        height: 180px;
+        --s: 4;
+        --line: 3px;
+        --drop: 4px;
+      }
+      /* Tiny sizes: just the head (top 18 rows), 2x / 1x */
+      .head {
+        place-items: start center;
+      }
+      .head img {
+        margin: var(--drop) 0 0;
+      }
+      #icon32 {
+        width: 32px;
+        height: 32px;
+        --s: 2;
+        --line: 1px;
+        --drop: 2px;
+      }
+      #icon16 {
+        width: 16px;
+        height: 16px;
+        --s: 1;
+        --line: 1px;
+        --drop: 1px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="og">
+      <img
+        class="px tree"
+        src="/images/advent/sprites/tree.png"
+        style="left: 700px; top: 70px; width: 84px"
+        alt=""
+      />
+      <img
+        class="px tree"
+        src="/images/advent/sprites/tree-big.png"
+        style="left: 1040px; top: 40px; width: 112px"
+        alt=""
+      />
+      <img
+        class="px tree"
+        src="/images/advent/sprites/tree-2.png"
+        style="left: 890px; top: 150px; width: 72px"
+        alt=""
+      />
+      <div class="copy">
+        <span class="advent-promo__lockup">
+          <span class="advent-promo__big">Yeti</span>
+          <span class="advent-promo__script">Set, Go</span>
+        </span>
+        <div class="tag">An advent calendar &middot; Dec 1&ndash;24</div>
+      </div>
+      <div class="snow"></div>
+      <span class="yeti"></span>
+      <span class="skier"></span>
+      <div class="url">thebri.space/advent</div>
+    </div>
+
+    <div id="icon512" class="icon">
+      <img class="px" src="/images/advent/sprites/yeti.png" alt="" />
+    </div>
+    <div id="icon192" class="icon">
+      <img class="px" src="/images/advent/sprites/yeti.png" alt="" />
+    </div>
+    <div id="icon180" class="icon">
+      <img class="px" src="/images/advent/sprites/yeti.png" alt="" />
+    </div>
+    <div id="icon32" class="icon head">
+      <img class="px" src="/images/advent/sprites/yeti.png" alt="" />
+    </div>
+    <div id="icon16" class="icon head">
+      <img class="px" src="/images/advent/sprites/yeti.png" alt="" />
+    </div>
+    <script>
+      const params = new URLSearchParams(location.search);
+      const only = params.get("only");
+      if (only) {
+        document.body.classList.add("solo");
+        document.getElementById(only)?.classList.add("on");
+      }
+      if (params.get("layer")) document.body.classList.add(`layer-${params.get("layer")}`);
+    </script>
+  </body>
+</html>

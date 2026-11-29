@@ -89,6 +89,8 @@
   --advent-logo-scanline: 3px;
   --advent-script-scale: 0.42;
   --advent-script-tilt: -5deg;
+  /* The italic Y (plus padding and skew) sits right of the text edge; pull it back to line up */
+  --advent-logo-optical-left: 0.17em;
   /* Extra space under the lockup so the tilted script's low end clears what follows */
   --advent-logo-tilt-room: 0.14em;
   /* How far the script hangs past the big word, and how far below it */
@@ -223,6 +225,10 @@
         var(--advent-logo-shadow, var(--advent-blue-shadow))
     )
     drop-shadow(1px 1px 0 var(--advent-ink));
+}
+
+.theme-advent :is(.advent-logo, .advent-join__title) .advent-logo__big {
+  margin-left: calc(var(--advent-logo-optical-left) * -1);
 }
 
 .theme-advent .advent-logo__script {

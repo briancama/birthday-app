@@ -46,6 +46,8 @@
   --advent-promo-height: 124px;
   --advent-promo-logo-size: clamp(30px, 12cqi, 60px);
   --advent-promo-script-tilt: -5deg;
+  /* The italic Y sits right of the text edge; pull it back so it lines up with the tagline */
+  --advent-promo-optical-left: 0.17em;
   --advent-promo-bg: #ffffff;
   --advent-promo-ink: #101418;
   --advent-promo-blue: #0033cc;
@@ -109,6 +111,7 @@
 
 .advent-promo__big {
   display: inline-block;
+  margin-left: calc(var(--advent-promo-optical-left, 0.17em) * -1);
   padding: 0 0.08em;
   background: repeating-linear-gradient(
     180deg,

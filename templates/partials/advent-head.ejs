@@ -1,7 +1,24 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title><%= title %></title>
-<link rel="icon" type="image/png" href="/images/brispace_favicon.png" />
+<% const adventDescription = "An advent calendar for a very busy month: a short workout every day, December 1 to 24. Clear gates together and stay ahead of the Yeti."; %>
+<meta name="description" content="<%= adventDescription %>" />
+<link rel="icon" type="image/png" sizes="32x32" href="/images/advent/brand/favicon-32.png" />
+<link rel="icon" type="image/png" sizes="16x16" href="/images/advent/brand/favicon-16.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="/images/advent/brand/apple-touch-icon.png" />
+<link rel="manifest" href="/images/advent/brand/site.webmanifest" />
+<meta name="apple-mobile-web-app-title" content="Yeti, Set, Go" />
+<meta name="theme-color" content="#0033cc" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="BriSpace" />
+<meta property="og:title" content="Yeti, Set, Go" />
+<meta property="og:description" content="<%= adventDescription %>" />
+<%# Crawlers need an absolute image URL. %>
+<meta property="og:image" content="https://thebri.space/images/advent/brand/og@2x.png" />
+<meta property="og:image:width" content="2400" />
+<meta property="og:image:height" content="1260" />
+<meta property="og:image:alt" content="Yeti, Set, Go: an advent calendar, Dec 1 to 24" />
+<meta name="twitter:card" content="summary_large_image" />
 <link rel="stylesheet" href="/css/geocities.css" />
 <link rel="stylesheet" href="/css/components/myspace.css" />
 <link rel="stylesheet" href="/css/components/navigation.css" />

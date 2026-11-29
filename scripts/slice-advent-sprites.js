@@ -46,6 +46,17 @@ const NAMES = {
   "obj-25": "start",
   "obj-26": "finish",
 };
+// Yeti-only frames: his fur is gray, so any pure white is background trapped inside the outline
+// (hand loop, between the legs). Frames with a skier in them keep their white.
+const WHITE_IS_BACKGROUND = new Set([
+  "char-16",
+  "char-17",
+  "char-22",
+  "char-23",
+  "char-24",
+  "char-25",
+]);
+
 // Animation strips: frames packed left to right in equal cells, bottom-centered (for steps() animations)
 const STRIPS = {
   "dog-walk": ["char-28", "char-29"],
@@ -141,6 +152,7 @@ function slice({ file, prefix, creditFrom }) {
     const bh = b.y1 - b.y0 + 1;
     const out = new PNG({ width: bw, height: bh });
     const clear = new Uint8Array(bw * bh);
+    const clearWhite = WHITE_IS_BACKGROUND.has(id);
     // Flood background in from the box edges
     const stack = [];
     for (let x = 0; x < bw; x++) stack.push([x, 0], [x, bh - 1]);
@@ -160,7 +172,8 @@ function slice({ file, prefix, creditFrom }) {
         out.data[oi] = data[si];
         out.data[oi + 1] = data[si + 1];
         out.data[oi + 2] = data[si + 2];
-        out.data[oi + 3] = clear[y * bw + x] || sep ? 0 : 255;
+        out.data[oi + 3] =
+          clear[y * bw + x] || sep || (clearWhite && hex(data, si) === "ffffff") ? 0 : 255;
       }
     }
     const name = NAMES[id] || id;
