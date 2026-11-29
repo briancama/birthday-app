@@ -103,7 +103,7 @@
 
   /* Slope */
   --advent-width: 560px;
-  --advent-slope-ratio: 1 / 9;
+  --advent-slope-ratio: 1 / 12;
   --advent-gate-width: 72px;
   --advent-gate-height: 48px;
   --advent-flag-width: 14px;
@@ -479,34 +479,15 @@
   }
 }
 
-/* Desktop: a sticky sidebar next to the slope; the popover behavior is switched off */
-@media (min-width: 900px) {
-  .theme-advent .advent.advent-scene {
-    display: grid;
-    grid-template-columns: minmax(0, var(--advent-width)) var(--advent-sidebar-width);
-    column-gap: 2.5rem;
-    align-items: start;
-    max-width: calc(var(--advent-width) + var(--advent-sidebar-width) + 2.5rem + 2rem);
-  }
-
-  .theme-advent .advent-scene > :not(.advent-sidebar, .advent-drawer-tab) {
-    grid-column: 1;
-  }
-
-  .theme-advent .advent-scene > :is(.advent-logo, .advent-subtitle) {
-    grid-column: 1 / -1;
-  }
-
-  /* Sits at the end of its column and sticks to the bottom of the screen */
+/* Wide screens: the slope keeps the full centered column and the stats float in the bottom-left
+   corner of the window, clear of the slope (the wallet owns bottom-right). Below this width the
+   drawer tab is used. Raise the breakpoint if the panel ever crowds the slope. */
+@media (min-width: 1180px) {
   .theme-advent .advent-sidebar {
     display: block;
-    position: sticky;
-    inset: auto;
-    bottom: var(--advent-sidebar-bottom, 1rem);
-    align-self: end;
-    grid-column: 2;
-    grid-row: 3 / span 4;
-    width: auto;
+    position: fixed;
+    inset: auto auto var(--advent-sidebar-bottom, 1.5rem) var(--advent-sidebar-left, 1.5rem);
+    width: var(--advent-sidebar-width);
     height: auto;
     padding: 0;
     box-shadow: none;
@@ -1182,6 +1163,9 @@
 
 .theme-advent .advent-yeti-peek.is-peeking {
   translate: calc(var(--advent-yeti-peek-show) - 100%) 0;
+  /* Clickable only while he's showing (catches are counted in advent.js) */
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 /* The sprite faces right, so mirror it on the right edge to face into the page */

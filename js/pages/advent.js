@@ -1,4 +1,5 @@
 import { BrispacePage } from "./brispace.js";
+import { appState } from "../app.js";
 import {
   doorState,
   gateLabel,
@@ -17,9 +18,11 @@ const SKI_SPEED = 0.9;
 const SKI_MIN_MS = 350;
 const SKI_MAX_MS = 1400;
 const INTRO = `December is a busy month where the weather gets bad and staying active can easily fall by the wayside. So here at brispace we're putting a little something on your calendar. Each day from December 1–24, open up a new workout challenge, with just 5–15 minutes of exercise to fit into your day. Choose the kind of workout or fitness goal that suits you, and tackle it at your own pace. Miss a day? You can always catch up. There's no competition here, but once you're in keep up or else you'll fall behind and the Yeti will catch us all.`;
-// The Yeti peeks in from a random page edge every so often before someone signs up
+// The Yeti peeks in from a random page edge every so often
 const PEEK_EVERY_MS = [7000, 13000];
 const PEEK_SHOW_MS = 2600;
+// Times a signed-in player caught the peeking Yeti, per season (for a future 24-catch achievement)
+const yetiCatchesKey = (year, userId) => `advent-yeti-catches:${year}:${userId}`;
 
 function ordinalSuffix(n) {
   if (n % 100 >= 11 && n % 100 <= 13) return "th";
@@ -49,7 +52,7 @@ class AdventScenePage extends BrispacePage {
     await super.onReady();
   }
 
-  // Before signing up, the Yeti pokes his head in from the left or right edge at a random height
+  // The Yeti pokes his head in from the left or right edge at a random height
   startYetiPeeks() {
     const yeti = document.getElementById("adventYetiPeek");
     if (!yeti || matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
@@ -59,25 +62,41 @@ class AdventScenePage extends BrispacePage {
       timer = setTimeout(peek, min + Math.random() * (max - min));
     };
     const peek = () => {
-      if (this.notJoined) {
-        // Jump to the new edge while hidden, with no transition, so he never starts on screen
-        yeti.classList.add("is-moving");
-        yeti.dataset.edge = Math.random() < 0.5 ? "left" : "right";
-        yeti.style.setProperty("--peek-top", `${15 + Math.random() * 65}vh`);
-        void yeti.offsetWidth;
-        yeti.classList.remove("is-moving");
-        yeti.classList.add("is-peeking");
-        timer = setTimeout(() => {
-          yeti.classList.remove("is-peeking");
-          // Wait for the slide-out to finish before the next peek can move him
-          timer = setTimeout(schedule, 1000);
-        }, PEEK_SHOW_MS);
-      } else {
-        schedule();
-      }
+      // Jump to the new edge while hidden, with no transition, so he never starts on screen
+      yeti.classList.add("is-moving");
+      yeti.dataset.edge = Math.random() < 0.5 ? "left" : "right";
+      yeti.style.setProperty("--peek-top", `${15 + Math.random() * 65}vh`);
+      void yeti.offsetWidth;
+      yeti.classList.remove("is-moving");
+      yeti.classList.add("is-peeking");
+      timer = setTimeout(() => {
+        yeti.classList.remove("is-peeking");
+        // Wait for the slide-out to finish before the next peek can move him
+        timer = setTimeout(schedule, 1000);
+      }, PEEK_SHOW_MS);
     };
     schedule();
-    return () => clearTimeout(timer);
+    // Catching him counts once per peek (signed-in players only), then he ducks back out
+    const onCatch = () => {
+      if (!yeti.classList.contains("is-peeking")) return;
+      const userId = appState.getUserId();
+      if (userId) {
+        try {
+          const key = yetiCatchesKey(this.year, userId);
+          localStorage.setItem(key, String((Number(localStorage.getItem(key)) || 0) + 1));
+        } catch {
+          // storage unavailable (private mode); the catch just doesn't count
+        }
+      }
+      clearTimeout(timer);
+      yeti.classList.remove("is-peeking");
+      timer = setTimeout(schedule, 1000);
+    };
+    yeti.addEventListener("click", onCatch);
+    return () => {
+      clearTimeout(timer);
+      yeti.removeEventListener("click", onCatch);
+    };
   }
 
   async refresh() {
