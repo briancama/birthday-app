@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en" class="advent-ski-root">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Yeti, Set, Ski leaderboards · <%= eventName %> <%= year %></title>
+    <meta name="description" content="Top skiers this season: overall, distance and style." />
+    <meta name="theme-color" content="#0033cc" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/advent/brand/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/images/advent/brand/favicon-16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/advent/brand/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/css/components/advent-ski.css" />
+    <link rel="modulepreload" href="/js/advent-ski/boards.js" />
+  </head>
+  <body class="advent-ski advent-ski--page" data-advent-year="<%= year %>">
+    <header class="ski-header">
+      <a
+        class="ski-btn ski-btn--menu"
+        href="/advent"
+        aria-label="Back to the calendar"
+        title="Back to the calendar"
+      ></a>
+      <div class="ski-header__title">
+        <h1>Yeti, Set, <em>Ski</em> · Leaderboards</h1>
+      </div>
+      <a class="ski-btn" href="/advent/ski">Play</a>
+    </header>
+
+    <main class="ski-page">
+      <section class="ski-card ski-card--board" aria-labelledby="skiBoardsHeading">
+        <h2 id="skiBoardsHeading">Top skiers</h2>
+        <p class="ski-card__meta">The <%= year %> season. Each board counts your single best run.</p>
+        <div id="skiBoards"></div>
+        <% if (!advent.signed_in) { %>
+        <p class="ski-card__hint">
+          <a class="ski-link" href="/advent">Sign in on the calendar</a> to get on the board.
+        </p>
+        <% } %>
+        <div class="ski-card__actions">
+          <a class="ski-action ski-action--link" href="/advent/ski">Play</a>
+        </div>
+      </section>
+    </main>
+
+    <script type="application/json" id="adventData"><%- adventJson %></script>
+    <script type="module">
+      import { mountBoards } from "/js/advent-ski/boards.js";
+
+      const data = JSON.parse(document.getElementById("adventData").textContent);
+      const boards = mountBoards(document.getElementById("skiBoards"), data);
+      window.addEventListener("pagehide", (e) => {
+        if (!e.persisted) boards.cleanup();
+      });
+    </script>
+  </body>
+</html>

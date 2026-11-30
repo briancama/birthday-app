@@ -352,6 +352,36 @@
   color: var(--advent-blue-light);
 }
 
+/* Ski game links: a quiet line in crew stats and below a cleared gate */
+.theme-advent .advent-ski-link,
+.theme-advent .advent-ski-earned {
+  font: 13px var(--advent-font-mono);
+  color: var(--advent-muted);
+}
+
+.theme-advent .advent .advent-ski-link {
+  margin: 1.25rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--advent-rule);
+}
+
+/* Sits outside the panel; clear its scanlined extrude with room to spare.
+   Scoped under .advent to beat the base `.advent p { margin: 0 }`. */
+.theme-advent .advent .advent-ski-earned {
+  margin: calc(1.75rem + var(--advent-card-extrude)) 0 1.5rem;
+  text-align: center;
+}
+
+.theme-advent .advent-ski-link .advent-link,
+.theme-advent .advent-ski-earned .advent-link {
+  color: var(--advent-green-ink);
+}
+
+.theme-advent .advent-ski-link .advent-link:hover,
+.theme-advent .advent-ski-earned .advent-link:hover {
+  color: var(--advent-green-ink-hover);
+}
+
 /* Raised pill that stamps in when on */
 .theme-advent .advent-toggle {
   padding: 0.35rem 0.8rem;

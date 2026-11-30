@@ -1,0 +1,695 @@
+/* Yeti, Set, Ski: standalone game page (/advent/ski). Outside the site shell:
+   no geocities.css, navigation or wallet. Uses the advent fonts and palette. */
+
+@font-face {
+  font-family: "Bodoni Moda";
+  src: url("/fonts/advent/bodoni-moda-900-italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Roboto Mono";
+  src: url("/fonts/advent/roboto-mono.woff2") format("woff2");
+  font-weight: 100 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/fonts/advent/ibm-plex-sans.woff2") format("woff2");
+  font-weight: 100 700;
+  font-display: swap;
+}
+
+.advent-ski-root {
+  /* Advent palette + pixel tokens (same values as css/components/advent.css) */
+  --ski-ink: #101418;
+  --ski-paper: #ffffff;
+  --ski-snow: #fbfdff;
+  --ski-muted: #5b6670;
+  --ski-rule: #d5dde5;
+  --ski-blue: #0033cc;
+  --ski-blue-light: #3366ff;
+  --ski-red: #e0352b;
+  --ski-red-light: #ff6b5e;
+  --ski-red-dark: #8c1c14;
+  --ski-green: #6bb713;
+  --ski-green-light: #99d633;
+  --ski-green-ink: #3a6b00;
+  --ski-green-ink-hover: #4f8f00;
+  --ski-gold: #ffcc00;
+  --ski-font-logo: "Bodoni Moda", "Bodoni 72", Didot, Georgia, serif;
+  --ski-font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --ski-font-mono: "Roboto Mono", "SFMono-Regular", Menlo, monospace;
+  --ski-px: 3px;
+  --ski-notch: 4px;
+  /* Cards: ink-free border + scanlined extrude, like the calendar's cards */
+  --ski-card-extrude: 5px;
+  --ski-card-scanline: 2px;
+  --ski-card-frame: var(--ski-green);
+  --ski-card-frame-light: var(--ski-green-light);
+
+  /* Title bar (old-school window chrome) */
+  --ski-header-height: 44px;
+  --ski-win-face: #c0c0c0;
+  --ski-win-light: #ffffff;
+  --ski-win-shadow: #808080;
+  --ski-win-title: var(--ski-blue);
+  --ski-win-button: 44px;
+
+  /* Layout knobs */
+  --ski-pad-size: 64px;
+  --ski-edge: 20px;
+
+  height: 100%;
+  overscroll-behavior: none;
+}
+
+.advent-ski {
+  margin: 0;
+  height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--ski-snow);
+  color: var(--ski-ink);
+  font-family: var(--ski-font-body);
+}
+
+/* Notched pixel corners, shared by buttons, tabs and pads */
+.ski-action,
+.ski-tab,
+.ski-pad {
+  clip-path: polygon(
+    0 var(--ski-notch),
+    var(--ski-notch) var(--ski-notch),
+    var(--ski-notch) 0,
+    calc(100% - var(--ski-notch)) 0,
+    calc(100% - var(--ski-notch)) var(--ski-notch),
+    100% var(--ski-notch),
+    100% calc(100% - var(--ski-notch)),
+    calc(100% - var(--ski-notch)) calc(100% - var(--ski-notch)),
+    calc(100% - var(--ski-notch)) 100%,
+    var(--ski-notch) 100%,
+    var(--ski-notch) calc(100% - var(--ski-notch)),
+    0 calc(100% - var(--ski-notch))
+  );
+  box-shadow: inset 0 calc(var(--ski-px) * -1) 0 rgba(0, 0, 0, 0.25);
+}
+
+.ski-action:active,
+.ski-tab:active,
+.ski-pad:active {
+  box-shadow: inset 0 var(--ski-px) 0 rgba(0, 0, 0, 0.25);
+  translate: 0 1px;
+}
+
+/* Cards: ::before is the scanlined extrude, ::after the paper face + frame */
+.ski-card,
+.ski-hud {
+  position: relative;
+  isolation: isolate;
+  border: 2px solid transparent;
+}
+
+.ski-card::before,
+.ski-card::after,
+.ski-hud::before,
+.ski-hud::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+}
+
+.ski-card::before,
+.ski-hud::before {
+  translate: var(--ski-card-extrude) var(--ski-card-extrude);
+  background: repeating-linear-gradient(
+    180deg,
+    var(--ski-card-frame) 0 var(--ski-card-scanline),
+    var(--ski-card-frame-light) var(--ski-card-scanline) calc(var(--ski-card-scanline) + 1px)
+  );
+}
+
+.ski-card::after,
+.ski-hud::after {
+  border: 2px solid var(--ski-card-frame);
+  background: var(--ski-paper);
+}
+
+/* ── Header: old-school window title bar ────────────────────────────────── */
+
+.ski-header {
+  display: grid;
+  grid-template-columns: var(--ski-win-button) 1fr auto;
+  align-items: stretch;
+  min-height: var(--ski-header-height);
+  padding-top: env(safe-area-inset-top);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  background: var(--ski-win-title);
+  border-bottom: 2px solid var(--ski-ink);
+}
+
+.ski-header__title {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 0 8px;
+}
+
+.ski-header__title h1 {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ski-paper);
+  font: 700 17px var(--ski-font-mono);
+  letter-spacing: 0.02em;
+}
+
+.ski-header__title h1 em {
+  font-style: normal;
+}
+
+/* Gray bevelled window buttons */
+.ski-btn {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--ski-win-button);
+  min-height: var(--ski-header-height);
+  padding: 0 10px;
+  border: 2px solid;
+  border-color: var(--ski-win-light) var(--ski-win-shadow) var(--ski-win-shadow)
+    var(--ski-win-light);
+  border-radius: 0;
+  outline: 1px solid var(--ski-ink);
+  outline-offset: -1px;
+  background: var(--ski-win-face);
+  color: var(--ski-ink);
+  font: 700 18px var(--ski-font-mono);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ski-btn:active {
+  border-color: var(--ski-win-shadow) var(--ski-win-light) var(--ski-win-light)
+    var(--ski-win-shadow);
+}
+
+/* The system-menu bar (left box) */
+.ski-btn--menu::before {
+  content: "";
+  width: 18px;
+  height: 4px;
+  background: var(--ski-paper);
+  box-shadow: 1px 1px 0 var(--ski-ink);
+  outline: 1px solid var(--ski-win-shadow);
+}
+
+.ski-btn:focus-visible,
+.ski-pad:focus-visible,
+.ski-action:focus-visible,
+.ski-tab:focus-visible,
+.ski-link:focus-visible {
+  outline: 3px solid var(--ski-gold);
+  outline-offset: 2px;
+}
+
+.ski-btn:focus-visible {
+  outline-offset: -3px;
+}
+
+/* ── Stage ──────────────────────────────────────────────────────────────── */
+
+/* Touch steering must never scroll, zoom, select or swipe-navigate */
+.ski-stage {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+}
+
+.ski-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  cursor: crosshair;
+}
+
+.ski-hud {
+  position: absolute;
+  top: 12px;
+  right: max(14px, env(safe-area-inset-right));
+  margin: 0;
+  padding: 6px 10px;
+  display: grid;
+  gap: 2px;
+  min-width: 128px;
+  font-family: var(--ski-font-mono);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.ski-hud div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ski-hud dt {
+  color: var(--ski-muted);
+}
+
+.ski-hud dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ski-alert {
+  position: absolute;
+  top: 12px;
+  left: max(12px, env(safe-area-inset-left));
+  max-width: calc(100% - 190px);
+  margin: 0;
+  padding: 6px 10px;
+  background: var(--ski-green-ink);
+  color: var(--ski-paper);
+  font: 700 13px var(--ski-font-mono);
+  box-shadow: inset 0 calc(var(--ski-px) * -1) 0 rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+
+.ski-alert.is-urgent {
+  background: var(--ski-red);
+}
+
+/* Thumb pad: bottom-right, inset from the edge and any safe area */
+.ski-pad {
+  position: absolute;
+  bottom: max(var(--ski-edge), env(safe-area-inset-bottom));
+  display: grid;
+  place-content: center;
+  gap: 2px;
+  width: var(--ski-pad-size);
+  height: var(--ski-pad-size);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--ski-green-ink);
+  color: var(--ski-paper);
+  font: 700 14px var(--ski-font-mono);
+  touch-action: none;
+  cursor: pointer;
+}
+
+.ski-pad kbd {
+  font: 400 9px var(--ski-font-mono);
+  color: var(--ski-green-light);
+}
+
+.ski-pad:hover {
+  background: var(--ski-green-ink-hover);
+}
+
+.ski-pad--jump {
+  right: max(var(--ski-edge), env(safe-area-inset-right));
+  background: var(--ski-green);
+}
+
+/* Key hints only where there's a keyboard */
+@media (hover: none) and (pointer: coarse) {
+  .ski-pad kbd {
+    display: none;
+  }
+}
+
+/* ── Overlays + cards ───────────────────────────────────────────────────── */
+
+.ski-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(251, 253, 255, 0.72);
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+
+.ski-overlay[hidden] {
+  display: none;
+}
+
+.ski-card {
+  width: min(100%, 380px);
+  padding: 18px 20px;
+  text-align: center;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* A new personal best turns the card red, like a picked card on the calendar */
+.ski-card.is-best {
+  --ski-card-frame: var(--ski-red);
+  --ski-card-frame-light: var(--ski-red-light);
+}
+
+.ski-card h2 {
+  margin: 0 0 8px;
+  font-family: var(--ski-font-logo);
+  font-style: italic;
+  font-weight: 900;
+  font-size: 28px;
+  color: var(--ski-blue);
+}
+
+.ski-card p {
+  margin: 0 0 12px;
+  line-height: 1.45;
+}
+
+.ski-card__meta {
+  font-family: var(--ski-font-mono);
+  font-size: 13px;
+}
+
+.ski-card__hint {
+  margin: 10px 0 0 !important;
+  font-size: 12px;
+  color: var(--ski-muted);
+}
+
+.ski-card__actions {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  margin-top: 14px;
+}
+
+.ski-action {
+  min-height: 48px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 0;
+  background: var(--ski-green-ink);
+  color: var(--ski-paper);
+  font: 600 16px var(--ski-font-body);
+  letter-spacing: 0.01em;
+  cursor: pointer;
+}
+
+.ski-action:hover {
+  background: var(--ski-green-ink-hover);
+}
+
+.ski-action--quiet {
+  background: var(--ski-blue);
+}
+
+.ski-action--quiet:hover {
+  background: var(--ski-blue-light);
+}
+
+.ski-action--danger {
+  background: var(--ski-red);
+}
+
+.ski-action--danger:hover {
+  background: var(--ski-red-dark);
+}
+
+.ski-link {
+  color: var(--ski-green-ink);
+  font-weight: 600;
+}
+
+.ski-link:hover {
+  color: var(--ski-green-ink-hover);
+}
+
+.ski-card--over h3 {
+  margin: 14px 0 6px;
+  font: 700 12px var(--ski-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ski-muted);
+}
+
+.ski-stamp {
+  display: inline-block;
+  margin: 0 0 8px !important;
+  padding: 2px 10px;
+  border: 2px solid var(--ski-red);
+  color: var(--ski-red);
+  font: 700 13px var(--ski-font-mono);
+  text-transform: uppercase;
+  transform: rotate(-2deg);
+}
+
+.ski-score {
+  margin: 0 0 4px !important;
+  font-family: var(--ski-font-logo);
+  font-style: italic;
+  font-weight: 900;
+  font-size: 44px;
+  line-height: 1;
+  color: var(--ski-red);
+}
+
+.ski-score small {
+  font: 400 13px var(--ski-font-mono);
+  color: var(--ski-muted);
+}
+
+.ski-breakdown {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  margin: 8px 0 10px;
+  font-family: var(--ski-font-mono);
+  font-size: 13px;
+}
+
+.ski-breakdown dt {
+  color: var(--ski-muted);
+}
+
+.ski-breakdown dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.ski-status {
+  min-height: 1.4em;
+  font-size: 13px;
+  color: var(--ski-muted);
+}
+
+.ski-status[data-kind="error"] {
+  color: var(--ski-red-dark);
+}
+
+.ski-board {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--ski-font-mono);
+  font-size: 13px;
+  text-align: left;
+}
+
+.ski-board li {
+  display: grid;
+  grid-template-columns: 2.2em 1fr auto;
+  gap: 8px;
+  padding: 4px 6px;
+  border-bottom: 1px dashed var(--ski-rule);
+}
+
+.ski-board li.is-me {
+  background: rgba(255, 204, 0, 0.18);
+  font-weight: 700;
+}
+
+.ski-board__place {
+  color: var(--ski-red);
+  font-weight: 700;
+}
+
+.ski-board__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ski-board__score {
+  font-variant-numeric: tabular-nums;
+}
+
+.ski-board__empty {
+  display: block !important;
+  color: var(--ski-muted);
+  text-align: center;
+}
+
+/* ── Leaderboard tabs (js/advent-ski/boards.js) ─────────────────────────── */
+
+.ski-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.ski-tab {
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 0;
+  background: var(--ski-rule);
+  color: var(--ski-ink);
+  font: 700 13px var(--ski-font-mono);
+  cursor: pointer;
+}
+
+.ski-tab:hover {
+  background: var(--ski-green-light);
+}
+
+.ski-tab[aria-selected="true"] {
+  background: var(--ski-red);
+  color: var(--ski-paper);
+}
+
+.ski-board__blurb {
+  margin: 0 0 6px !important;
+  font-size: 12px;
+  color: var(--ski-muted);
+}
+
+.ski-board__me {
+  margin: 8px 0 0 !important;
+  font: 700 13px var(--ski-font-mono);
+}
+
+/* ── Leaderboard page (/advent/ski/leaderboard) ─────────────────────────── */
+
+.advent-ski--page {
+  height: auto;
+  min-height: 100svh;
+  overflow: auto;
+}
+
+.ski-page {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding: 24px 16px max(24px, env(safe-area-inset-bottom));
+}
+
+.ski-card--board {
+  width: min(100%, 460px);
+}
+
+.ski-action--link {
+  display: inline-grid;
+  place-items: center;
+  text-decoration: none;
+}
+
+/* ── Dialogs ────────────────────────────────────────────────────────────── */
+
+/* The dialog is just a transparent scroller; the card inside carries the frame + extrude */
+.ski-dialog {
+  width: min(calc(100% - 24px), 480px);
+  max-height: calc(100svh - 32px);
+  padding: 6px 14px 14px 6px;
+  border: 0;
+  background: transparent;
+  overflow: auto;
+  color: var(--ski-ink);
+  font-family: var(--ski-font-body);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.ski-dialog .ski-card {
+  width: auto;
+  text-align: left;
+}
+
+.ski-dialog::backdrop {
+  background: rgba(16, 20, 24, 0.45);
+}
+
+.ski-dialog h3 {
+  margin: 14px 0 6px;
+  font: 700 12px var(--ski-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ski-green-ink);
+}
+
+.ski-dialog p,
+.ski-dialog ul {
+  margin: 0 0 8px;
+}
+
+.ski-dialog ul {
+  padding-left: 18px;
+}
+
+.ski-keys {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.ski-keys th,
+.ski-keys td {
+  padding: 4px 6px;
+  border-bottom: 1px dashed var(--ski-rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.ski-keys td:nth-child(2) {
+  font-family: var(--ski-font-mono);
+  white-space: nowrap;
+}
+
+/* Touch players don't need the keyboard column, and vice versa */
+@media (hover: none) and (pointer: coarse) {
+  .ski-keys th:nth-child(2),
+  .ski-keys td:nth-child(2) {
+    display: none;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ski-keys th:nth-child(3),
+  .ski-keys td:nth-child(3) {
+    display: none;
+  }
+}
+
+.ski-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 14px;
+}

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en" class="advent-ski-root">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Yeti, Set, Ski · <%= eventName %> <%= year %></title>
+    <meta
+      name="description"
+      content="Ski downhill, jump for style, and outrun the Yeti. A BriSpace advent mini-game."
+    />
+    <meta name="theme-color" content="#0033cc" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/advent/brand/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/images/advent/brand/favicon-16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/advent/brand/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/css/components/advent-ski.css" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/fonts/advent/roboto-mono.woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/fonts/advent/bodoni-moda-900-italic.woff2"
+      crossorigin
+    />
+    <link rel="modulepreload" href="/js/pages/advent-ski.js" />
+    <link rel="modulepreload" href="/js/advent-ski/engine.js" />
+    <link rel="modulepreload" href="/js/advent-ski/renderer.js" />
+    <link rel="modulepreload" href="/js/advent-ski/input.js" />
+    <link rel="modulepreload" href="/js/advent-ski/sprites.js" />
+    <link rel="modulepreload" href="/js/advent-ski/sprite-files.js" />
+    <link rel="modulepreload" href="/js/advent-ski/boards.js" />
+  </head>
+  <% const best = advent.me && advent.me.best; %>
+  <body class="advent-ski" data-advent-year="<%= year %>" data-auth="<%= advent.signed_in %>">
+    <header class="ski-header">
+      <button
+        type="button"
+        class="ski-btn ski-btn--menu"
+        id="skiExit"
+        aria-label="Exit the game"
+        title="Exit"
+      ></button>
+      <div class="ski-header__title">
+        <h1>Yeti, Set, <em>Ski</em></h1>
+      </div>
+      <button type="button" class="ski-btn" id="skiHelp" aria-label="How to play" title="How to play">
+        ?
+      </button>
+    </header>
+
+    <main class="ski-stage" id="skiStage" tabindex="-1">
+      <canvas
+        id="skiCanvas"
+        class="ski-canvas"
+        role="img"
+        aria-label="Ski slope. Steer with arrow keys or by touching left and right of the skier."
+      ></canvas>
+
+      <dl class="ski-hud" aria-label="Run stats">
+        <div><dt>Distance</dt><dd id="skiDistance">0 m</dd></div>
+        <div><dt>Style</dt><dd id="skiStyle">0</dd></div>
+        <div>
+          <dt>Best</dt>
+          <dd id="skiBest"><%= best ? best.score.toLocaleString('en-US') : (advent.signed_in ? '—' : 'sign in') %></dd>
+        </div>
+      </dl>
+
+      <p class="ski-alert" id="skiAlert" role="status" aria-live="polite" hidden></p>
+
+      <button type="button" class="ski-pad ski-pad--jump" id="skiJump">Jump<kbd>Space</kbd></button>
+
+      <section class="ski-overlay" id="skiTitle" aria-labelledby="skiTitleHeading">
+        <div class="ski-card">
+          <h2 id="skiTitleHeading">Ready?</h2>
+          <p>Ski as far as you can.</p>
+          <% if (best) { %>
+          <p class="ski-card__meta">Your best: <strong><%= best.score.toLocaleString('en-US') %></strong></p>
+          <% } else if (!advent.signed_in) { %>
+          <p class="ski-card__meta">Playing as a guest: scores won't be saved.</p>
+          <% } %>
+          <button type="button" class="ski-action" id="skiStart">Start skiing</button>
+          <p class="ski-card__hint">Or press any arrow key, or touch the slope.</p>
+          <p class="ski-card__hint"><a class="ski-link" href="/advent/ski/leaderboard">See the leaderboards</a></p>
+        </div>
+      </section>
+
+      <section class="ski-overlay" id="skiPaused" aria-labelledby="skiPausedHeading" hidden>
+        <div class="ski-card">
+          <h2 id="skiPausedHeading">Paused</h2>
+          <p>Tap or press any key to keep skiing.</p>
+          <button type="button" class="ski-action" id="skiResume">Keep skiing</button>
+        </div>
+      </section>
+
+      <section class="ski-overlay" id="skiOver" aria-labelledby="skiOverTitle" hidden>
+        <div class="ski-card ski-card--over">
+          <h2 id="skiOverTitle">Run over</h2>
+          <p class="ski-stamp" id="skiOverBest" hidden>New personal best!</p>
+          <p class="ski-score"><span id="skiOverScore">0</span> <small>points</small></p>
+          <dl class="ski-breakdown">
+            <div><dt>Distance</dt><dd id="skiOverDistance">0 m</dd></div>
+            <div><dt>Style</dt><dd id="skiOverStyle">0</dd></div>
+          </dl>
+          <p class="ski-status" id="skiOverStatus" role="status"></p>
+          <h3>Top skiers</h3>
+          <div id="skiBoard"></div>
+          <div class="ski-card__actions">
+            <button type="button" class="ski-action" id="skiAgain">Play again</button>
+            <a class="ski-link" href="/advent/ski/leaderboard">Full leaderboards</a>
+            <a class="ski-link" href="/advent">Back to the calendar</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <dialog class="ski-dialog" id="skiHelpDialog" aria-labelledby="skiHelpHeading">
+      <form method="dialog" class="ski-card">
+        <h2 id="skiHelpHeading">How to play</h2>
+        <p>Ski downhill as far as you can.</p>
+        <table class="ski-keys">
+          <thead>
+            <tr><th scope="col"></th><th scope="col">Keyboard</th><th scope="col">Touch</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Steer</th><td>← → or A D</td><td>Touch left or right of the skier (further out = sharper turn)</td></tr>
+            <tr><th scope="row">Straight down</th><td>↓ or S</td><td>Touch just below the skier</td></tr>
+            <tr><th scope="row">Stop</th><td>↑ or W</td><td>Hard turns slow you right down</td></tr>
+            <tr><th scope="row">Jump</th><td>Space</td><td>Jump button</td></tr>
+            <tr><th scope="row">Pause</th><td>Esc or P</td><td>Help (?) pauses too</td></tr>
+          </tbody>
+        </table>
+        <div class="ski-dialog__actions">
+          <button type="submit" class="ski-action" autofocus>Got it</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="ski-dialog" id="skiExitDialog" aria-labelledby="skiExitHeading">
+      <form method="dialog" class="ski-card">
+        <h2 id="skiExitHeading">Leave the slopes?</h2>
+        <p>Your run won't be saved if you leave now.</p>
+        <div class="ski-dialog__actions">
+          <button type="submit" class="ski-action" autofocus>Keep skiing</button>
+          <button type="button" class="ski-action ski-action--danger" id="skiLeave">
+            Leave without saving
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="application/json" id="adventData"><%- adventJson %></script>
+    <script type="module">
+      import { AdventSkiPage } from "/js/pages/advent-ski.js";
+
+      const page = new AdventSkiPage();
+      page.init();
+      window.addEventListener("pagehide", (e) => {
+        if (!e.persisted) page.cleanup();
+      });
+    </script>
+  </body>
+</html>

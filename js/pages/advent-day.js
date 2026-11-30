@@ -126,7 +126,10 @@ class AdventDayPage extends BrispacePage {
           <a class="advent-button" href="/advent">Back to the calendar</a>
           ${undo}
         </div>
-      </section>`;
+      </section>
+      <p class="advent-ski-earned">
+        You've earned a run. <a class="advent-link" href="/advent/ski">Play Yeti, Set, Ski</a>
+      </p>`;
   }
 
   renderRest() {

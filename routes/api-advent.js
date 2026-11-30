@@ -660,7 +660,211 @@ router.delete("/advent/:year/checkins/:day", async (req, res) => {
   }
 });
 
+// ── Ski game (/advent/ski) ───────────────────────────────────────────────────
+// Personal bests per season on three boards. Runs start on the server clock;
+// advent_ski_finish_run() checks plausibility. Boards read the advent_ski_bests view
+// (sql/2026_11_29_advent_ski_boards.sql): each board ranks one number, ties go to
+// whoever reached it first.
+const SKI_BOARD_SIZE = 10;
+const SKI_BOARDS = {
+  score: { column: "best_score", at: "score_at" },
+  distance: { column: "best_distance", at: "distance_at" },
+  style: { column: "best_style", at: "style_at" },
+};
+const SKI_FINISH_ERRORS = {
+  run_not_found: [404, "That run wasn't found. Start a new one."],
+  run_already_finished: [409, "That run was already saved."],
+  run_too_long: [400, "That run went on too long to save."],
+  implausible: [400, "That score doesn't add up, so it wasn't saved."],
+};
+
+function skiName(user) {
+  if (!user) return "Someone";
+  return (user.display_name || "").trim() || user.username || "Someone";
+}
+
+async function getSkiBests(year, userId) {
+  const { data, error } = await supabase
+    .from("advent_ski_bests")
+    .select("best_score, best_distance, best_style, runs")
+    .eq("year", year)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+async function buildSkiBoard(year, board, userId) {
+  const { column, at } = SKI_BOARDS[board];
+  const { data: rows, error } = await supabase
+    .from("advent_ski_bests")
+    .select(`user_id, ${column}`)
+    .eq("year", year)
+    .order(column, { ascending: false })
+    .order(at, { ascending: true })
+    .limit(SKI_BOARD_SIZE);
+  if (error) throw error;
+  const ids = (rows || []).map((r) => r.user_id);
+  const names = {};
+  if (ids.length) {
+    const { data: users, error: usersErr } = await supabase
+      .from("users")
+      .select("id, username, display_name")
+      .in("id", ids);
+    if (usersErr) throw usersErr;
+    for (const u of users || []) names[u.id] = skiName(u);
+  }
+  // Ties share a place
+  let place = 0;
+  let last = null;
+  return (rows || []).map((row, i) => {
+    if (row[column] !== last) place = i + 1;
+    last = row[column];
+    return {
+      place,
+      name: names[row.user_id] || "Someone",
+      value: row[column],
+      is_me: !!userId && row.user_id === userId,
+    };
+  });
+}
+
+async function skiRank(year, board, value) {
+  const { count, error } = await supabase
+    .from("advent_ski_bests")
+    .select("user_id", { count: "exact", head: true })
+    .eq("year", year)
+    .gt(SKI_BOARDS[board].column, value);
+  if (error) throw error;
+  return (count || 0) + 1;
+}
+
+// { year, signed_in, me: { best: { score, distance, style }, ranks, runs } | null,
+//   boards: { score: [...], distance: [...], style: [...] } } rows = { place, name, value, is_me }
+async function buildSkiPayload(season, userId) {
+  const year = season.year;
+  const names = Object.keys(SKI_BOARDS);
+  const lists = await Promise.all(names.map((board) => buildSkiBoard(year, board, userId)));
+  const boards = Object.fromEntries(names.map((board, i) => [board, lists[i]]));
+
+  let me = null;
+  if (userId) {
+    const mine = await getSkiBests(year, userId);
+    const best = mine
+      ? { score: mine.best_score, distance: mine.best_distance, style: mine.best_style }
+      : null;
+    const ranks = best
+      ? Object.fromEntries(
+          await Promise.all(
+            names.map(async (board) => [board, await skiRank(year, board, best[board])])
+          )
+        )
+      : null;
+    me = { best, ranks, runs: mine ? mine.runs : 0 };
+  }
+
+  return { year, signed_in: !!userId, me, boards };
+}
+
+async function loadSkiSeason(req, res) {
+  const year = parseYear(req.params.year);
+  if (!year) {
+    res.status(400).json({ error: "Invalid year" });
+    return null;
+  }
+  const season = await getSeason(year);
+  if (!season) {
+    res.status(404).json({ error: "Advent season not found" });
+    return null;
+  }
+  return season;
+}
+
+// ── GET /api/advent/:year/ski ────────────────────────────────────────────────
+router.get("/advent/:year/ski", async (req, res) => {
+  try {
+    const season = await loadSkiSeason(req, res);
+    if (!season) return;
+    return res.json(await buildSkiPayload(season, getSignedUserId(req)));
+  } catch (err) {
+    console.error("GET /api/advent/:year/ski error:", err);
+    return res.status(500).json({ error: "Failed to load the leaderboard" });
+  }
+});
+
+// ── POST /api/advent/:year/ski/runs ──────────────────────────────────────────
+// Starts a run on the server clock. Any earlier unfinished run was abandoned.
+router.post("/advent/:year/ski/runs", async (req, res) => {
+  try {
+    const userId = getSignedUserId(req);
+    if (!userId) return res.status(401).json({ error: "Sign in to save scores." });
+    const season = await loadSkiSeason(req, res);
+    if (!season) return;
+    const { error: delErr } = await supabase
+      .from("advent_ski_runs")
+      .delete()
+      .eq("user_id", userId)
+      .is("finished_at", null);
+    if (delErr) throw delErr;
+    const { data, error } = await supabase
+      .from("advent_ski_runs")
+      .insert({ year: season.year, user_id: userId })
+      .select("id")
+      .single();
+    if (error) throw error;
+    return res.json({ runId: data.id });
+  } catch (err) {
+    console.error("POST /api/advent/:year/ski/runs error:", err);
+    return res.status(500).json({ error: "Failed to start the run" });
+  }
+});
+
+// ── POST /api/advent/:year/ski/runs/:runId/finish ────────────────────────────
+// Body: { distance, style } (whole numbers). Score = distance + style, computed in SQL.
+router.post("/advent/:year/ski/runs/:runId/finish", async (req, res) => {
+  try {
+    const userId = getSignedUserId(req);
+    if (!userId) return res.status(401).json({ error: "Sign in to save scores." });
+    if (!UUID_REGEX.test(req.params.runId || "")) {
+      return res.status(400).json({ error: "Invalid run" });
+    }
+    const distance = Number(req.body && req.body.distance);
+    const style = Number(req.body && req.body.style);
+    if (![distance, style].every((n) => Number.isInteger(n) && n >= 0 && n <= 1e7)) {
+      return res.status(400).json({ error: "Invalid score" });
+    }
+    const season = await loadSkiSeason(req, res);
+    if (!season) return;
+    const before = await getSkiBests(season.year, userId);
+    const { data, error } = await supabase.rpc("advent_ski_finish_run", {
+      p_run_id: req.params.runId,
+      p_user_id: userId,
+      p_distance: distance,
+      p_style: style,
+    });
+    if (error) throw error;
+    if (data && data.error) {
+      const [status, message] = SKI_FINISH_ERRORS[data.error] || [400, "Run not saved."];
+      return res.status(status).json({ error: message, code: data.error });
+    }
+    // Which boards this run beat (a first run counts as a best on all three)
+    const run = { score: data.score, distance: data.distance, style: data.style };
+    const prev = before
+      ? { score: before.best_score, distance: before.best_distance, style: before.best_style }
+      : null;
+    const newBests = Object.keys(SKI_BOARDS).filter((b) => !prev || run[b] > prev[b]);
+    return res.json({
+      result: { ...run, new_bests: newBests },
+      ...(await buildSkiPayload(season, userId)),
+    });
+  } catch (err) {
+    console.error("POST /api/advent/:year/ski/runs/:runId/finish error:", err);
+    return res.status(500).json({ error: "Failed to save the run" });
+  }
+});
+
 module.exports = router;
+module.exports.buildSkiPayload = buildSkiPayload;
 module.exports.getLatestSeason = getLatestSeason;
 module.exports.getSignedUserId = getSignedUserId;
 module.exports.getDay = getDay;

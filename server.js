@@ -1306,6 +1306,17 @@ app.get(
   ["/advent", "/advent.html"],
   renderAdvent("advent", (season, userId) => apiAdventRouter.buildScenePayload(season, userId))
 );
+// Standalone ski game: no site shell; signed-out visitors can play but not save
+app.get(
+  "/advent/ski",
+  renderAdvent("advent-ski", (season, userId) => apiAdventRouter.buildSkiPayload(season, userId))
+);
+app.get(
+  "/advent/ski/leaderboard",
+  renderAdvent("advent-ski-leaderboard", (season, userId) =>
+    apiAdventRouter.buildSkiPayload(season, userId)
+  )
+);
 app.get(
   "/advent/join",
   renderAdvent("advent-join", (season, userId, req, res) => {
