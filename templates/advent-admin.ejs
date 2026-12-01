@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <%- include('partials/advent-head', { title: `BriSpace - ${eventName}: Gate content` }) %>
+    <meta name="robots" content="noindex" />
+    <link rel="stylesheet" href="/css/components/advent-admin.css" />
+    <link rel="modulepreload" href="/js/pages/advent-admin.js" />
+  </head>
+  <body class="myspace theme-advent" data-auth="true" data-advent-year="<%= year %>">
+    <%- include('partials/navigation-visitor', { navData: (typeof navData !== 'undefined' ? navData
+    : {}) }) %>
+
+    <main class="advent advent-admin" id="adventAdminMain">
+      <div class="advent-topbar">
+        <%- include('partials/advent-logo', { size: 'small', href: '/advent' }) %>
+        <a class="advent-back" href="/advent">&lsaquo; Back to the calendar</a>
+      </div>
+      <header class="advent-admin__head">
+        <h1 class="advent-day__title">Gate content</h1>
+        <p class="advent-day__sub">
+          Edit what players see each day. Saving goes live right away; no deploy needed.
+        </p>
+      </header>
+      <div id="adventAdminBody"></div>
+    </main>
+
+    <script type="application/json" id="adventData">
+      <%- adventJson %>
+    </script>
+    <script type="module">
+      import { AdventAdminPage } from "/js/pages/advent-admin.js";
+
+      const page = new AdventAdminPage();
+      page.render();
+      await page.init();
+    </script>
+  </body>
+</html>

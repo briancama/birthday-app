@@ -1343,6 +1343,17 @@ app.get(
     return apiAdventRouter.buildDayPayload(season, dayRow, userId);
   })
 );
+// Content dashboard: admins only; everyone else lands on the calendar
+app.get(
+  "/advent/admin",
+  renderAdvent("advent-admin", async (season, userId, req, res) => {
+    if (!userId || !(await isAdminUser(userId))) {
+      res.redirect("/advent");
+      return null;
+    }
+    return apiAdventRouter.buildAdminPayload(season);
+  })
+);
 
 // Mount API/auth routes BEFORE static so they are never shadowed by file serving
 const usersRouter = require("./routes/users");

@@ -81,7 +81,10 @@ VALUES
   ('interval_circuit', 'general', 'Interval circuit', NULL, NULL, 'rounds', 2, 3, 4, NULL, '30 seconds each: jumping jacks, squats, high knees, rest', ARRAY[]::text[], 'cardio', 'harder', 35),
   ('pick_three_freestyle', 'general', 'Pick-three freestyle', NULL, NULL, 'reps', 10, 15, 20, NULL, 'Pick any three exercises, this many of each', ARRAY[]::text[], 'full', 'harder', 36),
   ('kickoff', 'shared', 'Kickoff walk', NULL, NULL, 'minutes', 5, 10, 15, NULL, 'Any pace, inside or out', ARRAY[]::text[], NULL, NULL, 37),
-  ('finale', 'shared', '24 of anything', NULL, NULL, 'reps', 24, 24, 24, NULL, 'Any exercise you like', ARRAY[]::text[], NULL, NULL, 38)
+  ('finale', 'shared', '24 of anything', NULL, NULL, 'reps', 24, 24, 24, NULL, 'Any exercise you like', ARRAY[]::text[], NULL, NULL, 38),
+  ('kickoff_pushups', 'strength', 'Kickoff pushups', 'Place your hands on a wall, a stable counter, or the floor. Keep your body in a straight line, bend your elbows to lower, then press back up.', NULL, 'reps', 15, 25, 40, NULL, 'Wall, counter, or floor. Any number of sets; rest as needed.', ARRAY[]::text[], NULL, NULL, 39),
+  ('kickoff_dance', 'cardio', 'Kickoff dance', NULL, NULL, 'songs', 1, 2, 3, NULL, 'Pick your songs and dance at your own pace. No jumping required.', ARRAY[]::text[], NULL, NULL, 40),
+  ('kickoff_elf_circuit', 'general', 'Kickoff mini circuit', 'Use a stable chair that will not slide. Sit and stand slowly, then hold the chair while raising and lowering your heels. Finally, raise and lower your arms as far as comfortable. Rest as needed.', NULL, 'rounds', 1, 2, 3, NULL, 'Each round: 5 chair sit-to-stands, 5 calf raises, and 5 overhead reaches.', ARRAY['chair']::text[], NULL, NULL, 41)
 ON CONFLICT (key) DO UPDATE SET
   category   = EXCLUDED.category,
   name       = EXCLUDED.name,
@@ -102,7 +105,7 @@ DELETE FROM public.advent_schedule WHERE year = 2026;
 
 INSERT INTO public.advent_schedule (year, day, category, option_a, option_b)
 VALUES
-  (2026, 1, 'strength', 'kickoff', NULL),
+  (2026, 1, 'strength', 'kickoff', 'kickoff_pushups'),
   (2026, 2, 'strength', 'plank', 'squats'),
   (2026, 3, 'strength', 'glute_bridges', 'pushups'),
   (2026, 4, 'strength', 'reverse_lunges', 'back_lifts'),
@@ -124,7 +127,7 @@ VALUES
   (2026, 22, 'strength', 'back_lifts', 'wall_sit'),
   (2026, 23, 'strength', 'plank', 'step_ups'),
   (2026, 24, 'strength', 'finale', NULL),
-  (2026, 1, 'cardio', 'kickoff', NULL),
+  (2026, 1, 'cardio', 'kickoff', 'kickoff_dance'),
   (2026, 2, 'cardio', 'high_knees', 'shadow_boxing'),
   (2026, 3, 'cardio', 'walk_or_jog', 'jumping_jacks'),
   (2026, 4, 'cardio', 'skater_hops', 'dance_party'),
@@ -146,7 +149,7 @@ VALUES
   (2026, 22, 'cardio', 'pretend_jump_rope', 'jumping_jacks'),
   (2026, 23, 'cardio', 'skater_hops', 'dance_party'),
   (2026, 24, 'cardio', 'finale', NULL),
-  (2026, 1, 'general', 'kickoff', NULL),
+  (2026, 1, 'general', 'kickoff', 'kickoff_elf_circuit'),
   (2026, 2, 'general', 'dead_bugs', 'full_body_circuit'),
   (2026, 3, 'general', 'yoga_flow', 'knee_to_elbow'),
   (2026, 4, 'general', 'pick_three_freestyle', 'mobility_flow'),

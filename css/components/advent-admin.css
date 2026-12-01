@@ -1,0 +1,306 @@
+/* /advent/admin gate content dashboard. Builds on advent.css tokens; the player preview reuses the
+   real option card styles, so it matches what players see. */
+
+.theme-advent .advent.advent-admin {
+  --advent-admin-width: 1200px;
+  --advent-admin-gap: 1.25rem;
+  --advent-admin-field-border: var(--advent-ink);
+  --advent-admin-dirty: var(--advent-red);
+  max-width: var(--advent-admin-width);
+  color: var(--advent-slate);
+}
+
+.theme-advent .advent-admin :is(h1, h2, h3, legend) {
+  color: var(--advent-slate);
+}
+
+.theme-advent .advent-admin a:not(.advent-logo, .advent-button),
+.theme-advent .advent-admin :is(.advent-link, .advent-howto summary) {
+  color: var(--advent-green-ink);
+}
+
+.theme-advent .advent-admin .advent-button {
+  background: var(--advent-green-ink);
+}
+
+.theme-advent .advent-admin .advent-button:hover:not(:disabled) {
+  background: var(--advent-green-ink-hover);
+}
+
+.theme-advent .advent-admin__head {
+  margin: 2rem 0 1.5rem;
+}
+
+/* ── Day strip ──────────────────────────────────────────────────────────── */
+
+.theme-advent .advent-admin__days ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(3.25rem, 1fr));
+  gap: 0.4rem;
+  margin: 0 0 2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.theme-advent .advent-admin__day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.25rem;
+  border: 1.5px solid var(--advent-ink);
+  background: var(--advent-paper);
+  color: var(--advent-ink);
+  cursor: pointer;
+  font: 700 16px var(--advent-font-mono);
+}
+
+.theme-advent .advent-admin__day:hover {
+  background: var(--advent-snow);
+}
+
+.theme-advent .advent-admin__day[aria-current="true"] {
+  background: var(--advent-ink);
+  color: var(--advent-paper);
+}
+
+.theme-advent .advent-admin__day[data-today="true"] {
+  box-shadow: 0 3px 0 var(--advent-red);
+}
+
+.theme-advent .advent-admin__day:focus-visible {
+  outline: 2px dashed var(--advent-ink);
+  outline-offset: 3px;
+}
+
+.theme-advent .advent-admin__day-tag {
+  font: 500 9px var(--advent-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.theme-advent .advent-admin__day[data-dirty="true"]::after,
+.theme-advent .advent-admin__tab[data-dirty="true"]::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--advent-admin-dirty);
+}
+
+.theme-advent .advent-admin__day[data-dirty="true"]::after {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+
+/* ── Day panel ──────────────────────────────────────────────────────────── */
+
+.theme-advent .advent-admin__day-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.theme-advent .advent .advent-admin__day-heading {
+  margin: 0;
+  font-size: 24px;
+}
+
+.theme-advent .advent-admin__kind {
+  margin-left: 0.5rem;
+  color: var(--advent-muted);
+  font: 500 12px var(--advent-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.theme-advent .advent-admin__form {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1.5px solid var(--advent-rule);
+  background: var(--advent-paper);
+}
+
+.theme-advent .advent-admin__copy {
+  margin-bottom: 2rem;
+}
+
+.theme-advent .advent .advent-admin__form h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.theme-advent .advent-admin :is(.advent-admin__form label, .advent-admin__form legend) {
+  display: grid;
+  gap: 0.3rem;
+  color: var(--advent-slate);
+  font: 600 11px var(--advent-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.theme-advent .advent-admin .advent-admin__form legend {
+  margin-bottom: 0.3rem;
+  padding: 0;
+}
+
+.theme-advent .advent-admin__form :is(input:not([type="radio"]), textarea) {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.5rem 0.6rem;
+  border: 1.5px solid var(--advent-admin-field-border);
+  border-radius: 2px;
+  background: var(--advent-paper);
+  color: var(--advent-ink);
+  font: 400 15px/1.4 var(--advent-font-body);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.theme-advent .advent-admin__form textarea {
+  resize: vertical;
+}
+
+.theme-advent .advent-admin__form :is(input, textarea)::placeholder {
+  color: var(--advent-muted);
+}
+
+.theme-advent .advent-admin__form :is(input, textarea):focus-visible {
+  outline: 2px solid var(--advent-blue);
+  outline-offset: 1px;
+}
+
+.theme-advent .advent-admin__hint {
+  margin: -0.4rem 0 0;
+  color: var(--advent-muted);
+  font-size: 13px;
+}
+
+.theme-advent .advent-admin__amounts,
+.theme-advent .advent-admin__links {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+@media (min-width: 520px) {
+  .theme-advent .advent-admin__amounts {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.theme-advent .advent-admin__link {
+  display: grid;
+  gap: 0.5rem;
+  align-items: end;
+  padding: 0.5rem;
+  background: var(--advent-snow);
+}
+
+@media (min-width: 520px) {
+  .theme-advent .advent-admin__link {
+    grid-template-columns: 1fr 1.6fr auto;
+  }
+}
+
+.theme-advent .advent-admin__links > .advent-link {
+  justify-self: start;
+}
+
+.theme-advent .advent-admin__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+}
+
+.theme-advent .advent-admin__actions .advent-button {
+  margin-left: auto;
+}
+
+.theme-advent .advent-admin .advent-admin__actions .advent-button:disabled {
+  background: var(--advent-rule);
+  color: var(--advent-slate);
+  cursor: default;
+}
+
+.theme-advent .advent-admin__status {
+  margin: 0;
+  color: var(--advent-muted);
+  font: 400 12px var(--advent-font-mono);
+}
+
+.theme-advent .advent-admin__status[data-error="true"] {
+  color: var(--advent-red-dark);
+  font-weight: 700;
+}
+
+/* ── Tracks + editors ───────────────────────────────────────────────────── */
+
+.theme-advent .advent-admin__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.theme-advent .advent-admin__tab {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  padding: 0.4rem 0.9rem;
+  border: 1.5px solid var(--advent-ink);
+  border-radius: 999px;
+  box-shadow: 0 2px 0 var(--advent-ink);
+  background: var(--advent-paper);
+  color: var(--advent-ink);
+  cursor: pointer;
+  font: 600 12px var(--advent-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.theme-advent .advent-admin__tab[aria-pressed="true"] {
+  background: var(--advent-ink);
+  color: var(--advent-paper);
+}
+
+.theme-advent .advent-admin__levels {
+  margin-bottom: var(--advent-admin-gap);
+}
+
+.theme-advent .advent-admin__editors {
+  display: grid;
+  gap: calc(var(--advent-admin-gap) * 2);
+}
+
+@media (min-width: 1000px) {
+  .theme-advent .advent-admin__editors[data-count="2"] {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--advent-admin-gap);
+  }
+}
+
+.theme-advent .advent-admin__editor {
+  display: grid;
+  gap: var(--advent-admin-gap);
+  align-content: start;
+}
+
+.theme-advent .advent-admin__preview-label {
+  margin: 0 0 0.5rem;
+  color: var(--advent-muted);
+  font: 600 11px var(--advent-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}

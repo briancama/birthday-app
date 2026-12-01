@@ -1579,6 +1579,11 @@
   color: var(--advent-muted);
 }
 
+.theme-advent .advent-howto__links {
+  margin: 0.4rem 0 0;
+  padding-left: 1.1rem;
+}
+
 .theme-advent .advent-option__actions {
   display: flex;
   gap: 0.75rem;

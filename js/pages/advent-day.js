@@ -7,13 +7,8 @@ import {
   escapeHtml,
   onStaleReturn,
 } from "../components/advent-shared.js";
+import { optionCardHtml } from "../components/advent-option-card.js";
 
-const TITLES = {
-  kickoff: ["Kickoff", "Day one. Everyone starts here."],
-  regular: [null, "Pick one and get moving."],
-  rest: ["Rest day", "Take a breather. It still counts."],
-  finale: ["Christmas Eve finale", "24 of anything to finish the run."],
-};
 const LEFT_ON_SLOPE = "Not cleared yet. Go back for it any time before Christmas Eve.";
 
 class AdventDayPage extends BrispacePage {
@@ -71,15 +66,15 @@ class AdventDayPage extends BrispacePage {
     const locked = door.date > today;
     const leftOnSlope = !done && !locked && door.date < today;
 
-    const [title, sub] = TITLES[door.kind];
+    // Title/subtitle come from the payload: edited copy or the default for the day's kind
     document.getElementById("adventDayDate").textContent =
       `${monthDay(door.date)} · ${door.day} of ${this.data.days.length}`;
-    document.getElementById("adventDayTitle").textContent = title || `Gate ${door.day}`;
+    document.getElementById("adventDayTitle").textContent = door.title || `Gate ${door.day}`;
     document.getElementById("adventDaySub").textContent = done
       ? "Nice work."
       : leftOnSlope
         ? LEFT_ON_SLOPE
-        : sub;
+        : door.subtitle || "";
     document.getElementById("adventDayGift").dataset.state = done
       ? "opened"
       : locked
@@ -189,34 +184,7 @@ class AdventDayPage extends BrispacePage {
   }
 
   renderOption(o) {
-    const low = this.lowImpact.has(o.key);
-    const chips = o.equipment.length
-      ? `<ul class="advent-chips">${o.equipment.map((e) => `<li>${escapeHtml(e)}</li>`).join("")}</ul>`
-      : "";
-    const howTo =
-      o.how_to || o.low_impact
-        ? `<details class="advent-howto">
-            <summary>How to</summary>
-            ${o.how_to ? `<p>${escapeHtml(o.how_to)}</p>` : ""}
-            ${o.low_impact ? `<p><strong>Low-impact:</strong> ${escapeHtml(o.low_impact)}</p>` : ""}
-          </details>`
-        : "";
-    const lowToggle = o.low_impact
-      ? `<button type="button" class="advent-toggle" data-action="low-impact" data-key="${escapeHtml(o.key)}" aria-pressed="${low}">Low-impact</button>`
-      : "";
-    return `
-      <article class="advent-option" data-low-impact="${low}">
-        <h2 class="advent-option__name">${escapeHtml(o.name)}</h2>
-        <p class="advent-option__amount">${escapeHtml(o.amounts[this.level - 1])}</p>
-        ${o.detail ? `<p class="advent-option__detail">${escapeHtml(o.detail)}</p>` : ""}
-        ${low ? `<p class="advent-option__low">${escapeHtml(o.low_impact)}</p>` : ""}
-        ${chips}
-        ${howTo}
-        <div class="advent-option__actions">
-          ${lowToggle}
-          <button type="button" class="advent-button" data-action="check-in" data-key="${escapeHtml(o.key)}">Done!</button>
-        </div>
-      </article>`;
+    return optionCardHtml(o, { level: this.level, low: this.lowImpact.has(o.key) });
   }
 
   renderPresence(locked) {

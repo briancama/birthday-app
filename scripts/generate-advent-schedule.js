@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Writes sql/<year>_11_28_advent_seed.sql: the season row, door kinds, exercise library and fixed schedule.
 // Deterministic (seeded), so re-running gives the same schedule unless the seed or the library changes.
+// What players see comes from advent_option_content (edited at /advent/admin); after seeding a new
+// year, re-run sql/2026_11_30_advent_content.sql to copy this schedule into editable content.
 // Usage: node scripts/generate-advent-schedule.js [--year 2027] [--seed 1234]
 const fs = require("fs");
 const path = require("path");
@@ -430,6 +432,35 @@ const LIBRARY = [
     levels: [24, 24, 24],
     detail: "Any exercise you like",
   },
+  {
+    key: "kickoff_pushups",
+    category: "strength",
+    name: "Kickoff pushups",
+    unit: "reps",
+    levels: [15, 25, 40],
+    detail: "Wall, counter, or floor. Any number of sets; rest as needed.",
+    howTo:
+      "Place your hands on a wall, a stable counter, or the floor. Keep your body in a straight line, bend your elbows to lower, then press back up.",
+  },
+  {
+    key: "kickoff_dance",
+    category: "cardio",
+    name: "Kickoff dance",
+    unit: "songs",
+    levels: [1, 2, 3],
+    detail: "Pick your songs and dance at your own pace. No jumping required.",
+  },
+  {
+    key: "kickoff_elf_circuit",
+    category: "general",
+    name: "Kickoff mini circuit",
+    unit: "rounds",
+    levels: [1, 2, 3],
+    detail: "Each round: 5 chair sit-to-stands, 5 calf raises, and 5 overhead reaches.",
+    howTo:
+      "Use a stable chair that will not slide. Sit and stand slowly, then hold the chair while raising and lowering your heels. Finally, raise and lower your arms as far as comfortable. Rest as needed.",
+    equipment: ["chair"],
+  },
 ];
 
 function mulberry32(seed) {
@@ -547,8 +578,13 @@ function exerciseRows() {
 
 function scheduleRows(rand) {
   const rows = [];
+  const kickoffOptions = {
+    strength: "kickoff_pushups",
+    cardio: "kickoff_dance",
+    general: "kickoff_elf_circuit",
+  };
   for (const category of ["strength", "cardio", "general"]) {
-    rows.push(`(${YEAR}, 1, '${category}', 'kickoff', NULL)`);
+    rows.push(`(${YEAR}, 1, '${category}', 'kickoff', ${q(kickoffOptions[category])})`);
     for (const p of buildSchedule(category, rand)) {
       rows.push(`(${YEAR}, ${p.day}, '${category}', ${q(p.a)}, ${q(p.b)})`);
     }

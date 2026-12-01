@@ -2,20 +2,26 @@ const express = require("express");
 const fs = require("fs");
 const path = require("path");
 const router = express.Router();
-const { getSupabase, requireSignedUser } = require("../js/utils/server-utils");
+const { getSupabase, requireSignedUser, isAdminUser } = require("../js/utils/server-utils");
 const { createAndDeliverNotification } = require("../js/utils/notification-delivery");
 const {
   CATEGORIES,
   LEVELS,
-  EQUIPMENT,
+  DAY_COPY,
   SECTIONS,
   GATES,
   SCENERY,
   CRITTERS,
   METER_STAGES,
   signupAchievementKey,
-  formatAmount,
 } = require("../js/constants/advent");
+const {
+  CONTENT_LIMITS,
+  normalizeOptionContent,
+  normalizeDayCopy,
+  toOption,
+  resolveDayCopy,
+} = require("../js/utils/advent-content");
 
 const supabase = getSupabase();
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -25,6 +31,9 @@ const PRESENCE_LIMIT = 40;
 const SEASON_COLUMNS = "year, starts_on, ends_on, target_pct, closed_at";
 const EXERCISE_COLUMNS =
   "key, name, how_to, low_impact, unit, level_1, level_2, level_3, per_side, detail, equipment";
+const CONTENT_COLUMNS =
+  "day, category, slot, name, detail, amounts, how_to, low_impact, links, equipment, updated_at";
+const SLOTS = ["a", "b"];
 
 // Latest calendar date anywhere on Earth (UTC+14): a door can be open somewhere.
 function latestPossibleToday() {
@@ -121,18 +130,9 @@ function firstName(user) {
   return name || user.username || "Someone";
 }
 
+// Library exercise as an option (sign-up samples, or a check-in from a track the player left)
 function toExercise(row) {
-  const amounts = [1, 2, 3].map((level) => formatAmount(row, level));
-  return {
-    key: row.key,
-    name: row.name,
-    how_to: row.how_to,
-    low_impact: row.low_impact,
-    detail: row.detail,
-    equipment: (row.equipment || []).map((e) => EQUIPMENT[e] || e),
-    amounts,
-    same_all_levels: new Set(amounts).size === 1,
-  };
+  return toOption(row.key, row, null);
 }
 
 async function getDays(year) {
@@ -148,7 +148,7 @@ async function getDays(year) {
 async function getDay(year, day) {
   const { data, error } = await supabase
     .from("advent_days")
-    .select("day, kind")
+    .select("day, kind, title, subtitle")
     .eq("year", year)
     .eq("day", day)
     .maybeSingle();
@@ -298,8 +298,9 @@ async function buildScenePayload(season, userId) {
   };
 }
 
+// The day's options for a track: edited content (advent_option_content) over the library.
 async function getOptions(year, day, category) {
-  const { data: slot, error } = await supabase
+  const { data: row, error } = await supabase
     .from("advent_schedule")
     .select("option_a, option_b")
     .eq("year", year)
@@ -307,17 +308,35 @@ async function getOptions(year, day, category) {
     .eq("category", category)
     .maybeSingle();
   if (error) throw error;
-  if (!slot) return [];
-  const keys = [slot.option_a, slot.option_b].filter(Boolean);
-  const { data: rows, error: exError } = await supabase
-    .from("advent_exercises")
-    .select(EXERCISE_COLUMNS)
-    .in("key", keys);
-  if (exError) throw exError;
-  return keys
-    .map((k) => rows.find((r) => r.key === k))
-    .filter(Boolean)
-    .map(toExercise);
+  if (!row) return [];
+  const slots = SLOTS.map((slot) => [slot, row[`option_${slot}`]]).filter(([, key]) => key);
+  const [exercises, content] = await Promise.all([
+    supabase
+      .from("advent_exercises")
+      .select(EXERCISE_COLUMNS)
+      .in(
+        "key",
+        slots.map(([, key]) => key)
+      ),
+    supabase
+      .from("advent_option_content")
+      .select(CONTENT_COLUMNS)
+      .eq("year", year)
+      .eq("day", day)
+      .eq("category", category),
+  ]);
+  if (exercises.error) throw exercises.error;
+  if (content.error) throw content.error;
+  return slots
+    .map(([slot, key]) =>
+      toOption(
+        key,
+        (exercises.data || []).find((e) => e.key === key),
+        (content.data || []).find((c) => c.slot === slot),
+        slot
+      )
+    )
+    .filter(Boolean);
 }
 
 async function buildDayPayload(season, dayRow, userId) {
@@ -360,7 +379,7 @@ async function buildDayPayload(season, dayRow, userId) {
   return {
     season: describeSeason(season),
     server_today: pacificToday(),
-    day: { day: dayRow.day, kind: dayRow.kind, date },
+    day: { day: dayRow.day, kind: dayRow.kind, date, ...resolveDayCopy(dayRow) },
     days: days.map((d) => ({ ...d, date: doorDate(season, d.day) })),
     labels: labels(),
     signed_in: !!userId,
@@ -660,6 +679,198 @@ router.delete("/advent/:year/checkins/:day", async (req, res) => {
   }
 });
 
+// ── Content admin (/advent/admin) ────────────────────────────────────────────
+// Brian edits what players see per day: day headline copy plus each track's options.
+// Saved rows live in advent_option_content; resetting deletes the row (back to the library).
+
+async function requireAdmin(req, res) {
+  const userId = getSignedUserId(req);
+  if (!userId) {
+    res.status(401).json({ error: "Sign in first." });
+    return null;
+  }
+  if (!(await isAdminUser(userId))) {
+    res.status(403).json({ error: "Admins only" });
+    return null;
+  }
+  return userId;
+}
+
+function adminOption(key, exercise, content, slot) {
+  const option = toOption(key, exercise, content, slot);
+  return option && { ...option, saved: !!content, updated_at: content ? content.updated_at : null };
+}
+
+async function buildAdminPayload(season) {
+  const year = season.year;
+  const [days, schedule, exercises, content] = await Promise.all([
+    supabase.from("advent_days").select("day, kind, title, subtitle").eq("year", year).order("day"),
+    supabase.from("advent_schedule").select("day, category, option_a, option_b").eq("year", year),
+    supabase.from("advent_exercises").select(EXERCISE_COLUMNS),
+    supabase.from("advent_option_content").select(CONTENT_COLUMNS).eq("year", year),
+  ]);
+  for (const result of [days, schedule, exercises, content]) {
+    if (result.error) throw result.error;
+  }
+  const library = new Map((exercises.data || []).map((e) => [e.key, e]));
+  const trackOptions = (day, category) => {
+    const row = (schedule.data || []).find((s) => s.day === day && s.category === category);
+    if (!row) return [];
+    return SLOTS.filter((slot) => row[`option_${slot}`])
+      .map((slot) => {
+        const key = row[`option_${slot}`];
+        const saved = (content.data || []).find(
+          (c) => c.day === day && c.category === category && c.slot === slot
+        );
+        return adminOption(key, library.get(key), saved, slot);
+      })
+      .filter(Boolean);
+  };
+  return {
+    season: describeSeason(season),
+    server_today: pacificToday(),
+    labels: labels(),
+    day_copy_defaults: DAY_COPY,
+    limits: CONTENT_LIMITS,
+    days: (days.data || []).map((d) => ({
+      day: d.day,
+      kind: d.kind,
+      date: doorDate(season, d.day),
+      title: d.title,
+      subtitle: d.subtitle,
+      tracks: Object.fromEntries(
+        Object.keys(CATEGORIES).map((category) => [category, trackOptions(d.day, category)])
+      ),
+    })),
+  };
+}
+
+// Resolves :year/:day/:category/:slot to the scheduled exercise key, or sends an error.
+async function loadAdminSlot(req, res) {
+  const year = parseYear(req.params.year);
+  const day = parseDay(req.params.day);
+  const { category, slot } = req.params;
+  if (!year || !day || !CATEGORIES[category] || !SLOTS.includes(slot)) {
+    res.status(400).json({ error: "That option doesn't exist." });
+    return null;
+  }
+  const { data: row, error } = await supabase
+    .from("advent_schedule")
+    .select("option_a, option_b")
+    .eq("year", year)
+    .eq("day", day)
+    .eq("category", category)
+    .maybeSingle();
+  if (error) throw error;
+  const key = row && row[`option_${slot}`];
+  if (!key) {
+    res.status(404).json({ error: "That option doesn't exist." });
+    return null;
+  }
+  return { year, day, category, slot, key };
+}
+
+// ── GET /api/advent/:year/admin ──────────────────────────────────────────────
+router.get("/advent/:year/admin", async (req, res) => {
+  try {
+    if (!(await requireAdmin(req, res))) return;
+    const year = parseYear(req.params.year);
+    if (!year) return res.status(400).json({ error: "Invalid year" });
+    const season = await getSeason(year);
+    if (!season) return res.status(404).json({ error: "Advent season not found" });
+    return res.json(await buildAdminPayload(season));
+  } catch (err) {
+    console.error("GET /api/advent/:year/admin error:", err);
+    return res.status(500).json({ error: "Failed to load the content" });
+  }
+});
+
+// ── PUT /api/advent/:year/admin/days/:day ────────────────────────────────────
+// Body: { title, subtitle } (blank = default for the day's kind)
+router.put("/advent/:year/admin/days/:day", async (req, res) => {
+  try {
+    if (!(await requireAdmin(req, res))) return;
+    const year = parseYear(req.params.year);
+    const day = parseDay(req.params.day);
+    if (!year || !day) return res.status(400).json({ error: "That day doesn't exist." });
+    const copy = normalizeDayCopy(req.body);
+    if (copy.error) return res.status(400).json({ error: copy.error });
+    const { data, error } = await supabase
+      .from("advent_days")
+      .update(copy.value)
+      .eq("year", year)
+      .eq("day", day)
+      .select("day, kind, title, subtitle")
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return res.status(404).json({ error: "That day doesn't exist." });
+    return res.json({ day: data });
+  } catch (err) {
+    console.error("PUT /api/advent/:year/admin/days/:day error:", err);
+    return res.status(500).json({ error: "Failed to save the day" });
+  }
+});
+
+// ── PUT /api/advent/:year/admin/days/:day/:category/:slot ────────────────────
+// Body: { name, detail, amounts: [nice, jolly, extra], how_to, low_impact, equipment: [], links: [{ label, url }] }
+router.put("/advent/:year/admin/days/:day/:category/:slot", async (req, res) => {
+  try {
+    if (!(await requireAdmin(req, res))) return;
+    const ctx = await loadAdminSlot(req, res);
+    if (!ctx) return;
+    const content = normalizeOptionContent(req.body);
+    if (content.error) return res.status(400).json({ error: content.error });
+    const { data, error } = await supabase
+      .from("advent_option_content")
+      .upsert(
+        {
+          year: ctx.year,
+          day: ctx.day,
+          category: ctx.category,
+          slot: ctx.slot,
+          ...content.value,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "year,day,category,slot" }
+      )
+      .select(CONTENT_COLUMNS)
+      .single();
+    if (error) throw error;
+    return res.json({ option: adminOption(ctx.key, null, data, ctx.slot) });
+  } catch (err) {
+    console.error("PUT /api/advent/:year/admin/days/:day/:category/:slot error:", err);
+    return res.status(500).json({ error: "Failed to save the option" });
+  }
+});
+
+// ── DELETE /api/advent/:year/admin/days/:day/:category/:slot ─────────────────
+// Drops the edited copy so the option shows the library exercise again.
+router.delete("/advent/:year/admin/days/:day/:category/:slot", async (req, res) => {
+  try {
+    if (!(await requireAdmin(req, res))) return;
+    const ctx = await loadAdminSlot(req, res);
+    if (!ctx) return;
+    const { error } = await supabase
+      .from("advent_option_content")
+      .delete()
+      .eq("year", ctx.year)
+      .eq("day", ctx.day)
+      .eq("category", ctx.category)
+      .eq("slot", ctx.slot);
+    if (error) throw error;
+    const { data: exercise, error: exError } = await supabase
+      .from("advent_exercises")
+      .select(EXERCISE_COLUMNS)
+      .eq("key", ctx.key)
+      .maybeSingle();
+    if (exError) throw exError;
+    return res.json({ option: adminOption(ctx.key, exercise, null, ctx.slot) });
+  } catch (err) {
+    console.error("DELETE /api/advent/:year/admin/days/:day/:category/:slot error:", err);
+    return res.status(500).json({ error: "Failed to reset the option" });
+  }
+});
+
 // ── Ski game (/advent/ski) ───────────────────────────────────────────────────
 // Personal bests per season on three boards. Runs start on the server clock;
 // advent_ski_finish_run() checks plausibility. Boards read the advent_ski_bests view
@@ -873,3 +1084,4 @@ module.exports.parseDay = parseDay;
 module.exports.buildScenePayload = buildScenePayload;
 module.exports.buildDayPayload = buildDayPayload;
 module.exports.buildJoinPayload = buildJoinPayload;
+module.exports.buildAdminPayload = buildAdminPayload;

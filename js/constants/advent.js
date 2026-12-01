@@ -40,6 +40,15 @@ const EQUIPMENT = {
   bottles: "Water bottles",
 };
 
+// Default gate headline per day kind; advent_days.title / subtitle override it (edited at /advent/admin).
+// A null title shows "Gate N".
+const DAY_COPY = {
+  kickoff: { title: "Kickoff", subtitle: "Day one. Pick one and get moving." },
+  regular: { title: null, subtitle: "Pick one and get moving." },
+  rest: { title: "Rest day", subtitle: "Take a breather. It still counts." },
+  finale: { title: "Christmas Eve finale", subtitle: "24 of anything to finish the run." },
+};
+
 // Group-goal checkpoints, in order (each lights a section of the slope); names are used in notifications
 const SECTIONS = [
   { name: "the first checkpoint", days: [1, 6] },
@@ -142,6 +151,7 @@ module.exports = {
   CATEGORIES,
   LEVELS,
   EQUIPMENT,
+  DAY_COPY,
   SECTIONS,
   GATES,
   SCENERY,
