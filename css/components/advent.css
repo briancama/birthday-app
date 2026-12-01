@@ -142,6 +142,10 @@
   /* Body copy on the sign-up and day pages: softer than ink */
   --advent-slate: #34404c;
   --advent-hero-gift-size: 76px;
+  /* Gate open: the wrapped gift grows into a tap target, then the cards rise in */
+  --advent-unwrap-gift-size: 112px;
+  --advent-unwrap-gift-px: 4px;
+  --advent-reveal-stagger: 0.12s;
   /* Cards and panels borrow the logo's hard extrude + scanlines */
   --advent-card-extrude: 5px;
   --advent-card-scanline: 2px;
@@ -280,6 +284,88 @@
   font-size: 14px;
 }
 
+/* Admin preview bar on day pages (?preview=1): day strip, track + state switches */
+.theme-advent .advent-preview {
+  margin: 1rem 0 0;
+  padding: 0.75rem;
+  border: 2px dashed var(--advent-red);
+  background: var(--advent-snow);
+  font: 12px var(--advent-font-mono);
+}
+
+.theme-advent .advent-preview[hidden] {
+  display: none;
+}
+
+.theme-advent .advent .advent-preview__label {
+  margin: 0 0 0.5rem;
+  color: var(--advent-red-dark);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.theme-advent .advent-preview__days {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 4px;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  list-style: none;
+}
+
+/* Anchored on the bar's id so the day page's green-link rule can't recolor it */
+#adventPreviewBar .advent-preview__days a,
+#adventPreviewBar .advent-preview__chip {
+  display: block;
+  padding: 4px 6px;
+  border: 1px solid var(--advent-rule);
+  background: var(--advent-paper);
+  color: var(--advent-ink);
+  font: inherit;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* Rest days get a dot so they're easy to find */
+#adventPreviewBar .advent-preview__days a[data-kind="rest"]::after {
+  content: "·";
+  margin-left: 2px;
+  color: var(--advent-green-ink);
+}
+
+#adventPreviewBar .advent-preview__days a[aria-current],
+#adventPreviewBar .advent-preview__chip[aria-current],
+#adventPreviewBar .advent-preview__chip[aria-pressed="true"] {
+  border-color: var(--advent-red);
+  background: var(--advent-red);
+  color: var(--advent-paper);
+}
+
+#adventPreviewBar .advent-preview__days a[aria-current][data-kind="rest"]::after {
+  color: var(--advent-paper);
+}
+
+.theme-advent .advent-preview__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.theme-advent .advent-preview__group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+@media (max-width: 480px) {
+  .theme-advent .advent-preview__days {
+    grid-template-columns: repeat(8, 1fr);
+  }
+}
+
 /* ── Buttons ────────────────────────────────────────────────────────────── */
 
 /* Notched pixel corners */
@@ -365,10 +451,10 @@
   border-top: 1px dashed var(--advent-rule);
 }
 
-/* Sits outside the panel; clear its scanlined extrude with room to spare.
-   Scoped under .advent to beat the base `.advent p { margin: 0 }`. */
+/* Under the picked card in the .advent-day__next row; scoped under .advent to beat the
+   base `.advent p { margin: 0 }`. */
 .theme-advent .advent .advent-ski-earned {
-  margin: calc(1.75rem + var(--advent-card-extrude)) 0 1.5rem;
+  margin: 0;
   text-align: center;
 }
 
@@ -1278,6 +1364,56 @@
   animation-duration: var(--advent-transition-duration, 0.45s);
 }
 
+/* Slope → day ("dive into the gate"): js/advent-reveal.js adds .advent-diving and sets
+   --advent-zoom-origin to where the tapped gift was. The slope zooms toward it, the day page
+   irises open from it in pixel steps, and the gift flies over both with a little overshoot. */
+html.advent-diving::view-transition-old(root) {
+  animation: advent-dive-out var(--advent-dive-duration) steps(6) both;
+  transform-origin: var(--advent-zoom-origin);
+}
+
+html.advent-diving::view-transition-new(root) {
+  animation: advent-iris-in var(--advent-dive-duration) steps(8) both;
+}
+
+html.advent-diving::view-transition-group(advent-gift) {
+  animation-duration: var(--advent-dive-duration);
+  animation-timing-function: cubic-bezier(0.3, 1.5, 0.55, 1);
+}
+
+html.advent-diving::view-transition-image-pair(advent-gift) {
+  animation: advent-gift-fly var(--advent-dive-duration) steps(6) both;
+}
+
+html.advent-diving {
+  --advent-dive-duration: 0.6s;
+}
+
+@keyframes advent-dive-out {
+  to {
+    opacity: 0;
+    transform: scale(2.5);
+  }
+}
+
+@keyframes advent-iris-in {
+  from {
+    clip-path: circle(0 at var(--advent-zoom-origin));
+  }
+  to {
+    clip-path: circle(150vmax at var(--advent-zoom-origin));
+  }
+}
+
+@keyframes advent-gift-fly {
+  40% {
+    transform: rotate(-12deg) scale(1.2);
+  }
+  70% {
+    transform: rotate(8deg);
+  }
+}
+
 /* ── Day page: same pixel accents, calmer layout ────────────────────────── */
 
 .theme-advent .advent.advent-day,
@@ -1296,12 +1432,26 @@
   color: var(--advent-green-ink);
 }
 
+/* Text stays white on the dark green in every state: hover lifts a pixel instead of lightening
+   the fill, press pushes down, and busy/disabled just dims. */
 .theme-advent .advent:is(.advent-day, .advent-join) .advent-button {
   background: var(--advent-green-ink);
 }
 
 .theme-advent .advent:is(.advent-day, .advent-join) .advent-button:hover:not(:disabled) {
-  background: var(--advent-green-ink-hover);
+  background: var(--advent-green-ink);
+  box-shadow: inset 0 calc(var(--advent-px) * -2) 0 rgba(0, 0, 0, 0.35);
+  translate: 0 -1px;
+}
+
+.theme-advent .advent:is(.advent-day, .advent-join) .advent-button:active:not(:disabled) {
+  box-shadow: inset 0 var(--advent-px) 0 rgba(0, 0, 0, 0.35);
+  translate: 0 1px;
+}
+
+.theme-advent .advent:is(.advent-day, .advent-join) .advent-button:disabled {
+  color: var(--advent-paper);
+  opacity: 0.55;
 }
 
 /* Sign up stays logo blue */
@@ -1339,6 +1489,127 @@
 .theme-advent .advent-day__gift[data-state="locked"] {
   filter: grayscale(1);
   opacity: 0.6;
+}
+
+/* The gift is a button: only clickable while wrapped */
+.theme-advent button.advent-day__gift {
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  appearance: none;
+  cursor: default;
+}
+
+.theme-advent .advent-day__head[data-unwrap] .advent-day__gift {
+  --gift-px: var(--advent-unwrap-gift-px);
+  width: var(--advent-unwrap-gift-size);
+  height: var(--advent-unwrap-gift-size);
+  margin-top: 20px;
+  cursor: pointer;
+}
+
+.theme-advent .advent-day__gift:focus-visible {
+  outline: 2px dashed var(--advent-ink);
+  outline-offset: 8px;
+}
+
+.theme-advent .advent-unwrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .theme-advent .advent-day__head[data-unwrap] .advent-day__gift[data-state="wrapped"] {
+    animation: advent-gift-wiggle 2.4s steps(1) infinite;
+  }
+
+  .theme-advent .advent-day__gift[data-state="shaking"] {
+    animation: advent-gift-shake 0.36s steps(6) both;
+  }
+
+  /* Gift just opened: everything below rises in, the cards one after another */
+  .theme-advent .advent-day__body[data-reveal] > :not(.advent-options),
+  .theme-advent .advent-day__body[data-reveal] .advent-option {
+    animation: advent-rise 0.4s steps(4) both;
+  }
+
+  .theme-advent .advent-day__body[data-reveal] .advent-option:nth-child(2) {
+    animation-delay: var(--advent-reveal-stagger);
+  }
+
+  .theme-advent .advent-day__body[data-reveal] .advent-option:nth-child(3) {
+    animation-delay: calc(var(--advent-reveal-stagger) * 2);
+  }
+
+  .theme-advent .advent-day__body[data-reveal] > .advent-own,
+  .theme-advent .advent-day__body[data-reveal] > .advent-presence {
+    animation-delay: calc(var(--advent-reveal-stagger) * 2);
+  }
+
+  /* Just picked: the card thunks down and the stamp slams on */
+  .theme-advent .advent-option[data-stamp-now] {
+    animation: advent-thunk 0.3s steps(3) both;
+  }
+
+  .theme-advent .advent-option[data-stamp-now] .advent-option__stamp,
+  .theme-advent [data-stamp-now] .advent-pick-stamp {
+    animation: advent-stamp-down 0.35s steps(3) both;
+  }
+}
+
+/* Mostly still, with a quick hop now and then so it reads as "tap me" */
+@keyframes advent-gift-wiggle {
+  0%,
+  80% {
+    transform: none;
+  }
+  84% {
+    transform: translateY(-4px) rotate(-4deg);
+  }
+  88% {
+    transform: translateY(-4px) rotate(4deg);
+  }
+  92% {
+    transform: none;
+  }
+}
+
+@keyframes advent-gift-shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  20%,
+  60% {
+    transform: translateX(-4px) rotate(-6deg);
+  }
+  40%,
+  80% {
+    transform: translateX(4px) rotate(6deg);
+  }
+}
+
+@keyframes advent-rise {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+  }
+}
+
+@keyframes advent-thunk {
+  50% {
+    translate: 0 5px;
+  }
+}
+
+@keyframes advent-stamp-down {
+  from {
+    opacity: 0;
+    scale: 2.2;
+  }
 }
 
 .theme-advent .advent-day__date {
@@ -1599,6 +1870,57 @@
 .theme-advent .advent-own {
   justify-self: center;
   font-size: 14px;
+}
+
+/* Today's pick: red frame + stamp tilt, like a picked sign-up card. The others step back. */
+.theme-advent .advent-option:is([data-mode="picked"], [data-mode="update"]) {
+  --advent-card-frame: var(--advent-red);
+  --advent-card-frame-light: var(--advent-red-light);
+  --advent-card-border: var(--advent-stamp-color);
+  transform: rotate(calc(var(--advent-stamp-tilt) / 2));
+}
+
+.theme-advent .advent-option[data-mode="switch"] {
+  --advent-card-extrude: 2px;
+  opacity: 0.8;
+}
+
+.theme-advent .advent-option[data-mode="switch"]:is(:hover, :focus-within) {
+  opacity: 1;
+}
+
+.theme-advent .advent .advent-option__stamp,
+.theme-advent .advent .advent-pick-stamp {
+  padding: 0.15rem 0.55rem;
+  border: 3px double var(--advent-stamp-color);
+  background: var(--advent-paper);
+  color: var(--advent-stamp-color);
+  font: 700 12px var(--advent-font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.theme-advent .advent .advent-option__stamp {
+  position: absolute;
+  top: -0.85rem;
+  right: 1rem;
+  rotate: 6deg;
+}
+
+/* Own/rest picks: the stamp sits in the flow, slightly tilted */
+.theme-advent .advent .advent-pick-stamp {
+  display: inline-block;
+  rotate: var(--advent-stamp-tilt);
+}
+
+/* After a pick: calendar button + ski line */
+.theme-advent .advent-day__next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: calc(0.5rem + var(--advent-card-extrude));
 }
 
 .theme-advent .advent-presence {

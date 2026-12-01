@@ -1280,6 +1280,8 @@ app.get("/walktober/leaderboard", renderWalktober("walktober-leaderboard"));
 // Advent pages ship their first data in the HTML too; same shapes as GET /api/advent/:year[...]
 const apiAdventRouter = require("./routes/api-advent");
 const { EVENT_NAME: ADVENT_NAME } = require("./js/constants/advent");
+// Read by partials/advent-head.ejs (dev-only date override, null otherwise)
+app.locals.adventDevToday = apiAdventRouter.DEV_TODAY;
 
 function renderAdvent(view, buildPayload) {
   return async (req, res) => {
@@ -1336,11 +1338,12 @@ app.get(
       res.redirect("/advent");
       return null;
     }
-    if (userId && !(await apiAdventRouter.getParticipant(season.year, userId))) {
+    const preview = await apiAdventRouter.readPreview(req, userId);
+    if (!preview && userId && !(await apiAdventRouter.getParticipant(season.year, userId))) {
       res.redirect("/advent/join");
       return null;
     }
-    return apiAdventRouter.buildDayPayload(season, dayRow, userId);
+    return apiAdventRouter.buildDayPayload(season, dayRow, userId, preview);
   })
 );
 // Content dashboard: admins only; everyone else lands on the calendar

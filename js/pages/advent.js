@@ -11,6 +11,8 @@ import {
 } from "../components/advent-shared.js";
 
 const LAST_DOOR_KEY = "advent-last-door";
+// Shared with js/advent-reveal.js: where the tapped gift sat, as "x% y%" of the viewport
+const ZOOM_KEY = "advent-zoom-origin";
 const CROWD_MAX = 8;
 const DAY_PATH = /\/advent\/day\/(\d+)/;
 // Skier speed in px per ms, and the shortest/longest trip to a tapped gate
@@ -131,6 +133,14 @@ class AdventScenePage extends BrispacePage {
       const match = (e.activation?.entry?.url || "").match(DAY_PATH);
       if (!match) return;
       sessionStorage.setItem(LAST_DOOR_KEY, match[1]);
+      // The day page zooms/irises from here (read by js/advent-reveal.js)
+      const gift = document.querySelector(`.advent-gate[data-day="${match[1]}"] .advent-gate__gift`);
+      if (gift && e.viewTransition) {
+        const r = gift.getBoundingClientRect();
+        const x = ((r.left + r.width / 2) / window.innerWidth) * 100;
+        const y = ((r.top + r.height / 2) / window.innerHeight) * 100;
+        sessionStorage.setItem(ZOOM_KEY, `${x.toFixed(1)}% ${y.toFixed(1)}%`);
+      }
       mark(match[1], e.viewTransition);
     };
     const onReveal = (e) => {

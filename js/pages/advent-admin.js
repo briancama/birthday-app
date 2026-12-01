@@ -196,7 +196,7 @@ class AdventAdminPage extends BrispacePage {
             ${escapeHtml(monthDay(d.date))}
             <span class="advent-admin__kind">${escapeHtml(KIND_TAGS[d.kind] || "Regular")}</span>
           </h2>
-          <a class="advent-link" href="/advent/day/${d.day}" target="_blank" rel="noopener">View live gate</a>
+          <a class="advent-link" href="/advent/day/${d.day}?preview=1&track=${encodeURIComponent(this.track)}" target="_blank" rel="noopener">Preview gate</a>
         </header>
         <form class="advent-admin__form advent-admin__copy" data-form="day">
           <h3>Headline</h3>

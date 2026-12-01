@@ -35,18 +35,29 @@ const CONTENT_COLUMNS =
   "day, category, slot, name, detail, amounts, how_to, low_impact, links, equipment, updated_at";
 const SLOTS = ["a", "b"];
 
+// Dev-only: ADVENT_DEV_TODAY=YYYY-MM-DD pins "today" so any door can be opened and checked
+// into without waiting for December. Ignored in production. The pages get it via a meta tag.
+const DEV_TODAY =
+  process.env.NODE_ENV !== "production" && /^\d{4}-\d{2}-\d{2}$/.test(process.env.ADVENT_DEV_TODAY || "")
+    ? process.env.ADVENT_DEV_TODAY
+    : null;
+if (DEV_TODAY) console.log(`[advent] ADVENT_DEV_TODAY: treating ${DEV_TODAY} as today`);
+
 // Latest calendar date anywhere on Earth (UTC+14): a door can be open somewhere.
 function latestPossibleToday() {
+  if (DEV_TODAY) return DEV_TODAY;
   return new Date(Date.now() + 14 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
 // Date in UTC-12, the last timezone to finish a day, so the season never closes early anywhere.
 function earliestPossibleToday() {
+  if (DEV_TODAY) return DEV_TODAY;
   return new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
 // First-paint guess for "today"; the page corrects it with the viewer's local date.
 function pacificToday() {
+  if (DEV_TODAY) return DEV_TODAY;
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
 }
 
@@ -339,20 +350,29 @@ async function getOptions(year, day, category) {
     .filter(Boolean);
 }
 
-async function buildDayPayload(season, dayRow, userId) {
+// Admin preview (?preview=1&track=…): any day renders as open, on any track, joined or not.
+// Read-only: check-ins still go through loadWritableDoor, which ignores preview.
+async function readPreview(req, userId) {
+  const q = req.query || {};
+  if (q.preview !== "1" || !userId || !(await isAdminUser(userId))) return null;
+  return { track: CATEGORIES[q.track] ? q.track : null };
+}
+
+async function buildDayPayload(season, dayRow, userId, preview = null) {
   const year = season.year;
   const date = doorDate(season, dayRow.day);
-  const unlocked = date <= latestPossibleToday();
+  const unlocked = !!preview || date <= latestPossibleToday();
   const [participant, checkins, presence, days] = await Promise.all([
     getParticipant(year, userId),
     userId ? getMyCheckins(year, userId) : Promise.resolve([]),
     unlocked ? getPresence(season, dayRow.day) : Promise.resolve({}),
     getDays(year),
   ]);
+  const track = preview
+    ? preview.track || (participant && participant.category) || Object.keys(CATEGORIES)[0]
+    : participant && participant.category;
   const options =
-    participant && unlocked && dayRow.kind !== "rest"
-      ? await getOptions(year, dayRow.day, participant.category)
-      : [];
+    track && unlocked && dayRow.kind !== "rest" ? await getOptions(year, dayRow.day, track) : [];
   const mine = checkins.find((c) => c.day === dayRow.day) || null;
   let done = null;
   if (mine) {
@@ -369,6 +389,7 @@ async function buildDayPayload(season, dayRow, userId) {
     }
     done = {
       kind: mine.kind,
+      exercise_key: mine.exercise_key,
       level: mine.level,
       low_impact: mine.low_impact,
       is_backfill: mine.is_backfill,
@@ -393,6 +414,7 @@ async function buildDayPayload(season, dayRow, userId) {
       : null,
     options,
     presence: presence[dayRow.day] || [],
+    preview: preview ? { track } : null,
   };
 }
 
@@ -530,7 +552,8 @@ router.get("/advent/:year/day/:day", async (req, res) => {
     if (!season) return res.status(404).json({ error: "Advent season not found" });
     const dayRow = await getDay(year, day);
     if (!dayRow) return res.status(404).json({ error: "That door doesn't exist." });
-    return res.json(await buildDayPayload(season, dayRow, getSignedUserId(req)));
+    const userId = getSignedUserId(req);
+    return res.json(await buildDayPayload(season, dayRow, userId, await readPreview(req, userId)));
   } catch (err) {
     console.error("GET /api/advent/:year/day/:day error:", err);
     return res.status(500).json({ error: "Failed to load the door" });
@@ -635,6 +658,32 @@ router.put("/advent/:year/checkins/:day", async (req, res) => {
       row.exercise_key = body.exerciseKey;
       row.level = level;
       row.low_impact = body.lowImpact === true;
+    }
+
+    // First pick clears the gate; picking again just switches the choice. A switch keeps
+    // checked_in_at and is_backfill and can't light new sections.
+    const { data: existing, error: findErr } = await supabase
+      .from("advent_checkins")
+      .select("day")
+      .eq("year", ctx.year)
+      .eq("user_id", ctx.userId)
+      .eq("day", ctx.day)
+      .maybeSingle();
+    if (findErr) throw findErr;
+    if (existing) {
+      const { error } = await supabase
+        .from("advent_checkins")
+        .update({
+          kind: row.kind,
+          exercise_key: row.exercise_key,
+          level: row.level,
+          low_impact: row.low_impact,
+        })
+        .eq("year", ctx.year)
+        .eq("user_id", ctx.userId)
+        .eq("day", ctx.day);
+      if (error) throw error;
+      return res.json({ ok: true, switched: true, lit: [] });
     }
 
     const { error } = await supabase
@@ -1083,5 +1132,7 @@ module.exports.getParticipant = getParticipant;
 module.exports.parseDay = parseDay;
 module.exports.buildScenePayload = buildScenePayload;
 module.exports.buildDayPayload = buildDayPayload;
+module.exports.readPreview = readPreview;
 module.exports.buildJoinPayload = buildJoinPayload;
 module.exports.buildAdminPayload = buildAdminPayload;
+module.exports.DEV_TODAY = DEV_TODAY;

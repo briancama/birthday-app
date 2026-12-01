@@ -2,30 +2,40 @@
 <html lang="en">
   <head>
     <%- include('partials/advent-head', { title: `BriSpace - ${eventName}: December ${advent.day.day}` }) %>
+    <script src="/js/advent-reveal.js" blocking="render"></script>
     <link rel="modulepreload" href="/js/pages/advent-day.js" />
   </head>
   <% const d = advent.day; %>
   <% const isDone = !!(advent.me && advent.me.done); %>
+  <%# Best guess for first paint (the page script corrects it): an open, unpicked gate starts wrapped %>
+  <% const likelyWrapped = advent.signed_in && !isDone && advent.season.is_open && (advent.preview || d.date <= advent.server_today); %>
   <body
     class="myspace theme-advent"
     data-auth="<%= advent.signed_in %>"
     data-advent-year="<%= year %>"
   >
     <%- include('partials/navigation-visitor', { navData: (typeof navData !== 'undefined' ? navData
-    : {}) }) %>
+    : {}), hideWallet: true }) %>
 
     <main class="advent advent-day" id="adventDayMain">
+      <nav class="advent-preview" id="adventPreviewBar" aria-label="Admin preview" hidden></nav>
       <div class="advent-topbar">
         <%- include('partials/advent-logo', { size: 'small', href: '/advent' }) %>
         <a class="advent-back" href="/advent">&lsaquo; Back to the calendar</a>
       </div>
-      <header class="advent-day__head" data-flag="<%= d.day % 2 ? 'red' : 'blue' %>">
-        <span
+      <header
+        class="advent-day__head"
+        data-flag="<%= d.day % 2 ? 'red' : 'blue' %>"
+        <%= likelyWrapped ? 'data-unwrap' : '' %>
+      >
+        <button
+          type="button"
           class="advent-day__gift advent-day__gift--<%= d.kind %>"
           id="adventDayGift"
           data-state="<%= isDone ? 'opened' : 'wrapped' %>"
-          aria-hidden="true"
-        ></span>
+          aria-label="Open today's gift"
+          disabled
+        ></button>
         <div>
           <p class="advent-day__date" id="adventDayDate">
             December <%= d.day %> &middot; <%= d.day %> of 24

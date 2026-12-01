@@ -10,6 +10,21 @@ import {
 import { optionCardHtml } from "../components/advent-option-card.js";
 
 const LEFT_ON_SLOPE = "Not cleared yet. Go back for it any time before Christmas Eve.";
+// Shake + lid pop before the cards rise in
+const SHAKE_MS = 360;
+const UNWRAP_MS = 900;
+// Admin preview: which state of the gate to show (nothing is saved)
+const PREVIEW_STATES = [
+  ["wrapped", "Wrapped"],
+  ["open", "Open"],
+  ["done", "Picked"],
+  ["locked", "Too early"],
+];
+const WRITE_ACTIONS = new Set(["check-in", "own", "rest"]);
+
+function reducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 
 class AdventDayPage extends BrispacePage {
   constructor() {
@@ -18,19 +33,41 @@ class AdventDayPage extends BrispacePage {
     this.data = JSON.parse(document.getElementById("adventData").textContent);
     this.level = this.data.me?.level || 1;
     this.lowImpact = new Set();
+    this.syncFromDone();
     this.busy = false;
+    this.opening = false;
+    this.timers = [];
+    this.revealNext = false;
+    this.stampKey = null;
+    this.previewState = "wrapped";
+    // render() runs before init() finishes; listen right away so early taps count
+    this.previewBar = document.getElementById("adventPreviewBar");
+    this.onPreviewClick = (e) => {
+      const btn = e.target.closest("[data-preview-state]");
+      if (!btn) return;
+      this.previewState = btn.dataset.previewState;
+      this.previewDone = null;
+      this.render();
+    };
+    this.gift = document.getElementById("adventDayGift");
+    this.onGiftClick = () => this.unwrap();
+    this.body = document.getElementById("adventDayBody");
+    this.onBodyClick = (e) => this.handleClick(e);
+    this.onBodyChange = (e) => this.handleChange(e);
+    this.previewBar?.addEventListener("click", this.onPreviewClick);
+    this.gift.addEventListener("click", this.onGiftClick);
+    this.body.addEventListener("click", this.onBodyClick);
+    this.body.addEventListener("change", this.onBodyChange);
   }
 
   async onReady() {
-    const body = document.getElementById("adventDayBody");
-    const onClick = (e) => this.handleClick(e);
-    const onChange = (e) => this.handleChange(e);
-    body.addEventListener("click", onClick);
-    body.addEventListener("change", onChange);
     const stopStaleWatch = onStaleReturn(() => this.refresh());
     this.eventCleanup.push(() => {
-      body.removeEventListener("click", onClick);
-      body.removeEventListener("change", onChange);
+      this.previewBar?.removeEventListener("click", this.onPreviewClick);
+      this.gift.removeEventListener("click", this.onGiftClick);
+      this.body.removeEventListener("click", this.onBodyClick);
+      this.body.removeEventListener("change", this.onBodyChange);
+      this.timers.forEach(clearTimeout);
       stopStaleWatch();
     });
     await super.onReady();
@@ -38,15 +75,25 @@ class AdventDayPage extends BrispacePage {
 
   async refresh() {
     try {
+      const query = this.data.preview ? this.previewQuery(this.data.preview.track) : "";
       const res = await fetch(
-        `/api/advent/${encodeURIComponent(this.year)}/day/${this.data.day.day}`
+        `/api/advent/${encodeURIComponent(this.year)}/day/${this.data.day.day}${query}`
       );
       if (!res.ok) throw new Error("Couldn't refresh this gate");
       this.data = await res.json();
+      this.syncFromDone();
     } catch (err) {
       console.warn("Advent refresh failed:", err.message);
     }
     this.render();
+  }
+
+  // Level + low-impact controls start from the saved pick so the picked card matches it
+  syncFromDone() {
+    const done = this.data.me?.done;
+    if (done?.kind !== "exercise") return;
+    this.level = done.level;
+    this.lowImpact = new Set(done.low_impact ? [done.exercise_key] : []);
   }
 
   get me() {
@@ -57,14 +104,38 @@ class AdventDayPage extends BrispacePage {
     return this.data.day;
   }
 
+  // Unwrapping is remembered per player per day on this device
+  get unwrapKey() {
+    return `advent-unwrapped:${this.year}:${this.userId || "guest"}:${this.door.day}`;
+  }
+
+  hasUnwrapped() {
+    try {
+      return localStorage.getItem(this.unwrapKey) === "1";
+    } catch {
+      return true;
+    }
+  }
+
   // ── Render ─────────────────────────────────────────────────────────────────
 
   render() {
     const today = localToday();
     const door = this.door;
-    const done = this.me?.done || null;
-    const locked = door.date > today;
-    const leftOnSlope = !done && !locked && door.date < today;
+    const preview = this.data.preview;
+    let done = this.me?.done || null;
+    let locked = door.date > today;
+    let wrapped;
+    if (preview) {
+      locked = this.previewState === "locked";
+      done = this.previewState === "done" ? done || (this.previewDone ||= this.sampleDone()) : null;
+      wrapped = this.previewState === "wrapped";
+    } else {
+      wrapped =
+        this.data.signed_in && this.data.season.is_open && !locked && !done && !this.hasUnwrapped();
+    }
+    const leftOnSlope = !preview && !done && !locked && door.date < today;
+    this.renderPreviewBar();
 
     // Title/subtitle come from the payload: edited copy or the default for the day's kind
     document.getElementById("adventDayDate").textContent =
@@ -75,17 +146,19 @@ class AdventDayPage extends BrispacePage {
       : leftOnSlope
         ? LEFT_ON_SLOPE
         : door.subtitle || "";
-    document.getElementById("adventDayGift").dataset.state = done
-      ? "opened"
-      : locked
-        ? "locked"
-        : "wrapped";
+    if (!this.opening) {
+      this.gift.dataset.state = locked ? "locked" : wrapped ? "wrapped" : "opened";
+    }
+    this.gift.disabled = !wrapped;
+    this.gift.closest(".advent-day__head").toggleAttribute("data-unwrap", wrapped);
 
     let html;
     if (!this.data.signed_in) {
       html = `<p class="advent-panel">Sign in to clear this gate.</p>`;
     } else if (locked) {
       html = `<p class="advent-panel">Too early. This gate opens ${monthDay(door.date)}.</p>`;
+    } else if (wrapped) {
+      html = this.renderUnwrap();
     } else if (done) {
       html = this.renderDone(done);
     } else if (!this.data.season.is_open) {
@@ -95,36 +168,111 @@ class AdventDayPage extends BrispacePage {
     } else {
       html = this.renderPicker();
     }
-    if (this.data.signed_in && !locked && door.kind === "rest") html += this.renderWrapped(today);
+    if (this.data.signed_in && !locked && !wrapped && door.kind === "rest") {
+      html += this.renderWrapped(today);
+    }
     html += this.renderPresence(locked);
-    document.getElementById("adventDayBody").innerHTML = html;
+    // One-shot animation flags: the next render won't replay them
+    this.body.toggleAttribute("data-reveal", this.revealNext);
+    this.revealNext = false;
+    this.body.innerHTML = html;
+    this.stampKey = null;
   }
 
-  renderDone(done) {
-    const { labels } = this.data;
-    let what;
-    if (done.kind === "rest") what = "You warmed up by the fire.";
-    else if (done.kind === "own") what = "You did your own thing. Counts the same.";
-    else {
-      const parts = [done.exercise_name, done.amount, labels.levels[done.level]?.label];
-      if (done.low_impact) parts.push("low-impact");
-      what = parts.filter(Boolean).map(escapeHtml).join(" · ");
-    }
-    const undo = this.data.season.is_open
-      ? `<button type="button" class="advent-link" data-action="undo">Undo</button>`
-      : "";
+  // ── Admin preview ──────────────────────────────────────────────────────────
+
+  previewQuery(track) {
+    return `?preview=1${track ? `&track=${encodeURIComponent(track)}` : ""}`;
+  }
+
+  // A stand-in check-in so the Cleared state can be styled on any day
+  sampleDone() {
+    if (this.door.kind === "rest") return { kind: "rest" };
+    const o = this.data.options[0];
+    if (!o) return { kind: "own" };
+    return {
+      kind: "exercise",
+      exercise_key: o.key,
+      level: this.level,
+      low_impact: false,
+      exercise_name: o.name,
+      amount: (o.amounts || [])[this.level - 1] || null,
+    };
+  }
+
+  renderPreviewBar() {
+    const bar = document.getElementById("adventPreviewBar");
+    const preview = this.data.preview;
+    if (!bar) return;
+    bar.hidden = !preview;
+    if (!preview) return;
+    const current = this.door.day;
+    const days = this.data.days
+      .map(
+        (d) =>
+          `<li><a href="/advent/day/${d.day}${this.previewQuery(preview.track)}"${
+            d.day === current ? ' aria-current="page"' : ""
+          } data-kind="${escapeHtml(d.kind)}">${d.day}</a></li>`
+      )
+      .join("");
+    const tracks = Object.entries(this.data.labels.categories)
+      .map(
+        ([key, c]) =>
+          `<a class="advent-preview__chip" href="/advent/day/${current}${this.previewQuery(key)}"${
+            key === preview.track ? ' aria-current="true"' : ""
+          }>${escapeHtml(c.label)}</a>`
+      )
+      .join("");
+    const states = PREVIEW_STATES.map(
+      ([key, label]) =>
+        `<button type="button" class="advent-preview__chip" data-preview-state="${key}" aria-pressed="${
+          key === this.previewState
+        }">${label}</button>`
+    ).join("");
+    bar.innerHTML = `
+      <p class="advent-preview__label">Admin preview · check-ins are off</p>
+      <ol class="advent-preview__days">${days}</ol>
+      <div class="advent-preview__row">
+        <div class="advent-preview__group" aria-label="Track">${tracks}</div>
+        <div class="advent-preview__group" aria-label="Gate state">${states}</div>
+      </div>`;
+  }
+
+  renderUnwrap() {
     return `
-      <section class="advent-panel advent-panel--done">
-        <h2>Gate cleared.</h2>
-        <p>${what}</p>
-        <div class="advent-panel__actions">
-          <a class="advent-button" href="/advent">Back to the calendar</a>
-          ${undo}
-        </div>
-      </section>
-      <p class="advent-ski-earned">
-        You've earned a run. <a class="advent-link" href="/advent/ski">Play Yeti, Set, Ski</a>
-      </p>`;
+      <section class="advent-panel advent-unwrap">
+        <p>Today's gift is waiting.</p>
+        <button type="button" class="advent-button" data-action="unwrap">Open it</button>
+      </section>`;
+  }
+
+  // No send-off card: the stamp is the confirmation. Exercise/own keep the cards switchable;
+  // rest stamps the fireplace panel. Once the season closes only the pick is shown.
+  renderDone(done) {
+    const open = this.data.season.is_open;
+    let main;
+    if (done.kind === "rest") {
+      main = `
+        <section class="advent-panel advent-panel--rest advent-panel--done"${this.stampAttr("rest")}>
+          <p class="advent-pick-stamp">Warmed by the fire</p>
+          <p>No exercise today. You checked in, and that clears the gate.</p>
+        </section>`;
+    } else {
+      main = this.renderPicker(done, { closed: !open });
+    }
+    return `
+      ${main}
+      <div class="advent-day__next">
+        <a class="advent-button" href="/advent">Back to the calendar</a>
+        <p class="advent-ski-earned">
+          Go for the high score in <a class="advent-link" href="/advent/ski">Yeti, Set, Ski</a>
+        </p>
+      </div>`;
+  }
+
+  // Marks the element that was just picked so its stamp animates once
+  stampAttr(key) {
+    return this.stampKey === key ? " data-stamp-now" : "";
   }
 
   renderRest() {
@@ -158,9 +306,14 @@ class AdventDayPage extends BrispacePage {
       </section>`;
   }
 
-  renderPicker() {
-    const { options, labels } = this.data;
-    const sameLevels = options.every((o) => o.same_all_levels);
+  // done = the saved pick (or null): its card is stamped, the others offer a switch.
+  // closed (season over): just the pick, nothing to switch.
+  renderPicker(done = null, { closed = false } = {}) {
+    const { labels } = this.data;
+    const options = closed
+      ? this.data.options.filter((o) => done?.kind === "exercise" && o.key === done.exercise_key)
+      : this.data.options;
+    const sameLevels = closed || options.every((o) => o.same_all_levels);
     const levels = sameLevels
       ? ""
       : `
@@ -176,15 +329,35 @@ class AdventDayPage extends BrispacePage {
             )
             .join("")}
         </fieldset>`;
-    const cards = options.map((o) => this.renderOption(o)).join("");
+    const cards = options.map((o) => this.renderOption(o, done)).join("");
+    let own = "";
+    if (done?.kind === "own") {
+      own = `<p class="advent-own advent-own--picked"${this.stampAttr("own")}><span class="advent-pick-stamp">Doing my own thing</span></p>`;
+    } else if (!closed) {
+      own = `<button type="button" class="advent-link advent-own" data-action="own">Did something else today</button>`;
+    }
     return `
       ${levels}
-      <div class="advent-options" data-count="${options.length}">${cards}</div>
-      <button type="button" class="advent-link advent-own" data-action="own">Did something else today</button>`;
+      ${cards ? `<div class="advent-options" data-count="${options.length}">${cards}</div>` : ""}
+      ${own}`;
   }
 
-  renderOption(o) {
-    return optionCardHtml(o, { level: this.level, low: this.lowImpact.has(o.key) });
+  renderOption(o, done) {
+    const low = this.lowImpact.has(o.key);
+    let mode = "pick";
+    if (done) {
+      mode = "switch";
+      if (done.kind === "exercise" && done.exercise_key === o.key) {
+        const changed = this.level !== done.level || low !== !!done.low_impact;
+        mode = changed ? "update" : "picked";
+      }
+    }
+    return optionCardHtml(o, {
+      level: this.level,
+      low,
+      mode,
+      stampNow: o.key === this.stampKey,
+    });
   }
 
   renderPresence(locked) {
@@ -205,7 +378,13 @@ class AdventDayPage extends BrispacePage {
     const btn = e.target.closest("[data-action]");
     if (!btn || this.busy) return;
     const action = btn.dataset.action;
-    if (action === "low-impact") {
+    if (this.data.preview && WRITE_ACTIONS.has(action)) {
+      this.showErrorToast("Preview only: check-ins are off.");
+      return;
+    }
+    if (action === "unwrap") {
+      this.unwrap();
+    } else if (action === "low-impact") {
       const key = btn.dataset.key;
       if (this.lowImpact.has(key)) this.lowImpact.delete(key);
       else this.lowImpact.add(key);
@@ -221,9 +400,38 @@ class AdventDayPage extends BrispacePage {
       this.checkIn(btn, { kind: "own" });
     } else if (action === "rest") {
       this.checkIn(btn, { kind: "rest" });
-    } else if (action === "undo") {
-      this.undo(btn);
     }
+  }
+
+  // Shake, lid pops, then the options rise in. Preview just flips to Open (nothing saved).
+  unwrap() {
+    if (this.opening || this.gift.disabled) return;
+    const finish = () => {
+      this.opening = false;
+      if (this.data.preview) this.previewState = "open";
+      else {
+        try {
+          localStorage.setItem(this.unwrapKey, "1");
+        } catch {
+          // Private mode: they'll just unwrap again next visit
+        }
+      }
+      this.revealNext = true;
+      this.render();
+    };
+    if (reducedMotion()) {
+      finish();
+      return;
+    }
+    this.opening = true;
+    this.gift.disabled = true;
+    this.gift.dataset.state = "shaking";
+    this.timers.push(
+      setTimeout(() => {
+        this.gift.dataset.state = "opened";
+      }, SHAKE_MS),
+      setTimeout(finish, UNWRAP_MS)
+    );
   }
 
   async checkIn(btn, body) {
@@ -234,25 +442,10 @@ class AdventDayPage extends BrispacePage {
         ...body,
         localDate: localToday(),
       });
-      this.showSuccessToast(
-        result.lit?.length
-          ? "Gate cleared. The crew just pulled further ahead of the Yeti!"
-          : "Gate cleared."
-      );
-      await this.refresh();
-    } catch (err) {
-      btn.disabled = false;
-      this.showErrorToast(err.message);
-    } finally {
-      this.busy = false;
-    }
-  }
-
-  async undo(btn) {
-    this.busy = true;
-    btn.disabled = true;
-    try {
-      await adventRequest(this.year, "DELETE", `/checkins/${this.door.day}`);
+      if (result.lit?.length) {
+        this.showSuccessToast("Gate cleared. The crew just pulled further ahead of the Yeti!");
+      }
+      this.stampKey = body.kind === "exercise" ? body.exerciseKey : body.kind;
       await this.refresh();
     } catch (err) {
       btn.disabled = false;

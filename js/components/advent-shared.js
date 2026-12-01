@@ -1,4 +1,11 @@
-import { localToday, escapeHtml, onStaleReturn } from "./walktober-lists.js";
+import { localToday as deviceToday, escapeHtml, onStaleReturn } from "./walktober-lists.js";
+
+// Dev-only: the server's ADVENT_DEV_TODAY arrives as a meta tag and pins "today"
+const DEV_TODAY = document.querySelector('meta[name="advent-dev-today"]')?.content || null;
+
+function localToday() {
+  return DEV_TODAY || deviceToday();
+}
 
 // Door state for the viewer's local date. "wrapped" = past door not opened yet.
 function doorState(day, today, openedDays) {

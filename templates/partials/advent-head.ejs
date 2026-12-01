@@ -1,6 +1,9 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title><%= title %></title>
+<% if (typeof adventDevToday !== 'undefined' && adventDevToday) { %>
+<meta name="advent-dev-today" content="<%= adventDevToday %>" />
+<% } %>
 <% const adventDescription = "An advent calendar for a very busy month: a short workout every day, December 1 to 24. Clear gates together and stay ahead of the Yeti."; %>
 <meta name="description" content="<%= adventDescription %>" />
 <link rel="icon" type="image/png" sizes="32x32" href="/images/advent/brand/favicon-32.png" />
