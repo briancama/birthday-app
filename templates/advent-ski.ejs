@@ -58,8 +58,18 @@
         id="skiCanvas"
         class="ski-canvas"
         role="img"
-        aria-label="Ski slope. Steer with arrow keys or by touching left and right of the skier."
+        aria-label="Ski slope. Steer with arrow keys or by touching and holding left or right of the skier."
       ></canvas>
+
+      <%# Touch steering guide: shown briefly at the start of each run on touch screens %>
+      <div class="ski-zones" id="skiZones" aria-hidden="true" hidden>
+        <span class="ski-zone ski-zone--hard">Sharp<br />left</span>
+        <span class="ski-zone">Left</span>
+        <span class="ski-zone ski-zone--straight">Straight</span>
+        <span class="ski-zone">Right</span>
+        <span class="ski-zone ski-zone--hard">Sharp<br />right</span>
+        <p class="ski-zones__hint">Touch and hold to steer</p>
+      </div>
 
       <dl class="ski-hud" aria-label="Run stats">
         <div><dt>Distance</dt><dd id="skiDistance">0 m</dd></div>
@@ -74,6 +84,7 @@
 
       <button type="button" class="ski-pad ski-pad--jump" id="skiJump">Jump<kbd>Space</kbd></button>
 
+
       <section class="ski-overlay" id="skiTitle" aria-labelledby="skiTitleHeading">
         <div class="ski-card">
           <h2 id="skiTitleHeading">Ready?</h2>
@@ -84,7 +95,8 @@
           <p class="ski-card__meta">Playing as a guest: scores won't be saved.</p>
           <% } %>
           <button type="button" class="ski-action" id="skiStart">Start skiing</button>
-          <p class="ski-card__hint">Or press any arrow key, or touch the slope.</p>
+          <p class="ski-card__hint ski-hint--keys">Or press any arrow key.</p>
+          <p class="ski-card__hint ski-hint--touch">Steer by touching and holding left or right of the skier.</p>
           <p class="ski-card__hint"><a class="ski-link" href="/advent/ski/leaderboard">See the leaderboards</a></p>
         </div>
       </section>
@@ -127,8 +139,8 @@
             <tr><th scope="col"></th><th scope="col">Keyboard</th><th scope="col">Touch</th></tr>
           </thead>
           <tbody>
-            <tr><th scope="row">Steer</th><td>← → or A D</td><td>Touch left or right of the skier (further out = sharper turn)</td></tr>
-            <tr><th scope="row">Straight down</th><td>↓ or S</td><td>Touch just below the skier</td></tr>
+            <tr><th scope="row">Steer</th><td>← → or A D</td><td>Touch and hold left or right of the skier. Further out turns sharper</td></tr>
+            <tr><th scope="row">Straight down</th><td>↓ or S</td><td>Touch and hold just below the skier</td></tr>
             <tr><th scope="row">Stop</th><td>↑ or W</td><td>Hard turns slow you right down</td></tr>
             <tr><th scope="row">Jump</th><td>Space</td><td>Jump button</td></tr>
             <tr><th scope="row">Pause</th><td>Esc or P</td><td>Help (?) pauses too</td></tr>

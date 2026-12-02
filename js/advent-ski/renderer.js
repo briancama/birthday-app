@@ -4,6 +4,8 @@ import { RULES } from "./engine.js";
 
 const SNOW = "#fbfdff";
 const SHADOW = "rgba(27, 35, 48, 0.18)";
+// Narrow screens (phones) show at least about this many game px across
+const MIN_VIEW_W = 300;
 
 export class SkiRenderer {
   constructor(canvas, sprites) {
@@ -14,10 +16,12 @@ export class SkiRenderer {
     this.view = { w: 240, h: 320 };
   }
 
-  // Picks a zoom so phones see ~200 logical px across and desktops see more.
-  // The device-pixel scale is rounded to a whole number so every sprite pixel is crisp.
+  // Big screens keep a whole-number CSS zoom (2× or more); narrow screens zoom out until
+  // about MIN_VIEW_W game px fit across. Crispness only needs whole *device* pixels per game
+  // pixel, so the zoom is rounded there (a 3× phone can use 1.33×, a 2× phone 1.5×).
   resize(cssWidth, cssHeight, dpr = window.devicePixelRatio || 1) {
-    const zoom = Math.max(2, Math.floor(Math.min(cssWidth / 240, cssHeight / 260)));
+    const fit = Math.max(2, Math.floor(Math.min(cssWidth / 240, cssHeight / 260)));
+    const zoom = Math.min(fit, cssWidth / MIN_VIEW_W);
     this.px = Math.max(1, Math.round(zoom * dpr));
     this.canvas.width = Math.max(1, Math.round(cssWidth * dpr));
     this.canvas.height = Math.max(1, Math.round(cssHeight * dpr));
