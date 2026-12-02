@@ -15,7 +15,7 @@
     data-advent-year="<%= year %>"
   >
     <%- include('partials/navigation-visitor', { navData: (typeof navData !== 'undefined' ? navData
-    : {}), hideWallet: true }) %>
+    : {}), compactWallet: true }) %>
 
     <main class="advent advent-day" id="adventDayMain">
       <nav class="advent-preview" id="adventPreviewBar" aria-label="Admin preview" hidden></nav>

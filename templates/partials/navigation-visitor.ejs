@@ -1,7 +1,7 @@
 <% const visitorNavData = typeof navData !== 'undefined' && navData ? navData : {}; %>
 <% const isLoggedIn = !!visitorNavData.user; %>
-<%# Pages pass hideWallet: true to drop the wallet portal (e.g. the advent day page) %>
-<% const showWallet = isLoggedIn && !(typeof hideWallet !== 'undefined' && hideWallet); %>
+<%# Pages pass compactWallet: true to keep the wallet portal tucked to its edge tab (advent pages) %>
+<% const compactWalletFlag = typeof compactWallet !== 'undefined' && !!compactWallet; %>
 <% const unreadCount = Number(visitorNavData.unreadNotificationCount || 0); %>
 <% const unreadBadgeLabel = unreadCount > 99 ? '99+' : String(unreadCount); %>
 
@@ -12,8 +12,8 @@
     </a>
     <span id="secretArnold" class="secret-arnold">RICKTER</span>
     <div class="nav-content-right">
-      <% if (showWallet) { %> <%- include('wallet-nav-button', { navData: visitorNavData }) %> <% }
-      %> <% if (isLoggedIn) { %>
+      <% if (isLoggedIn) { %>
+      <%- include('wallet-nav-button', { navData: visitorNavData, compactWallet: compactWalletFlag }) %>
       <a href="/account" class="notification-nav-link" aria-label="Account Center">
         <img
           src="/images/notification-bell.gif"

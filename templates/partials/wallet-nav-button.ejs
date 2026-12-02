@@ -3,10 +3,12 @@
 <% const walletNav = typeof navData !== 'undefined' && navData ? navData : {}; %>
 <% if (walletNav.user && typeof walletNav.chipBalance === 'number') { %>
 <% const chipLabel = (walletNav.chipBalance / 100).toLocaleString('en-US', { maximumFractionDigits: 2 }); %>
+<%# compactWallet: start (and close back to) the tucked edge tab, without saving the preference %>
+<% const compact = typeof compactWallet !== 'undefined' && !!compactWallet; %>
 <link rel="stylesheet" href="/css/components/wallet.css" />
-<dialog open id="walletPortal" class="wallet-portal" data-wallet-portal data-wallet-units="<%= walletNav.chipBalance %>" role="presentation">
-  <div class="wallet-portal__scene" data-wallet-scene></div>
-  <button type="button" class="wallet-portal__tuck" data-wallet-tuck aria-label="Tuck wallet away">
+<dialog open id="walletPortal" class="wallet-portal<%= compact ? ' is-tucked' : '' %>" data-wallet-portal data-wallet-units="<%= walletNav.chipBalance %>" <%= compact ? 'data-wallet-compact' : '' %> role="presentation">
+  <div class="wallet-portal__scene" data-wallet-scene <%= compact ? 'hidden' : '' %>></div>
+  <button type="button" class="wallet-portal__tuck" data-wallet-tuck aria-label="Tuck wallet away" <%= compact ? 'hidden' : '' %>>
     <span aria-hidden="true">›</span>
   </button>
   <button
@@ -18,6 +20,7 @@
     aria-controls="walletPortal"
     aria-expanded="false"
     aria-label="Your brics: <%= chipLabel %>"
+    <%= compact ? 'hidden' : '' %>
   >
   </button>
   <button
@@ -25,7 +28,7 @@
     class="wallet-portal__tab"
     data-wallet-restore
     aria-label="Bring wallet back"
-    hidden
+    <%= compact ? '' : 'hidden' %>
   >
     <span class="wallet-portal__tab-icon" aria-hidden="true"></span>
   </button>

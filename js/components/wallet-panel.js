@@ -72,12 +72,14 @@ class WalletPanel {
     this.portal = document.querySelector("[data-wallet-portal]");
     if (!this.portal) return;
     document.body.append(this.portal);
+    // Compact (advent pages): always starts tucked and tucks again after closing
+    this.compact = this.portal.hasAttribute("data-wallet-compact");
     this.render();
     this.setBalance(this.portal.dataset.walletUnits);
     this.setupPortalDrag(signal);
     this.setupRestoreDrag(signal);
     try {
-      this.setTucked(localStorage.getItem(PORTAL_STORAGE_KEY) === "1", false);
+      this.setTucked(this.compact || localStorage.getItem(PORTAL_STORAGE_KEY) === "1", false);
     } catch (error) {
       console.warn("Wallet: could not restore portal preference", error);
     }
@@ -176,10 +178,12 @@ class WalletPanel {
     this.portal.querySelector("[data-wallet-tuck]").hidden = tucked;
     this.portal.querySelector("[data-wallet-restore]").hidden = !tucked;
     if (persist) {
-      try {
-        localStorage.setItem(PORTAL_STORAGE_KEY, tucked ? "1" : "0");
-      } catch (error) {
-        console.warn("Wallet: could not save portal preference", error);
+      if (!this.compact) {
+        try {
+          localStorage.setItem(PORTAL_STORAGE_KEY, tucked ? "1" : "0");
+        } catch (error) {
+          console.warn("Wallet: could not save portal preference", error);
+        }
       }
       this.portal.querySelector(tucked ? "[data-wallet-restore]" : "[data-wallet-tuck]").focus();
     }
@@ -477,7 +481,12 @@ class WalletPanel {
     trigger.setAttribute("aria-expanded", "false");
     this.portal.querySelector("[data-wallet-tuck]").hidden = false;
     this.closing = false;
-    trigger.focus();
+    if (this.compact) {
+      this.setTucked(true, false);
+      this.portal.querySelector("[data-wallet-restore]").focus();
+    } else {
+      trigger.focus();
+    }
   }
 
   setBalance(units) {

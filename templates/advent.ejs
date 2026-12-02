@@ -29,7 +29,7 @@
     data-advent-view="<%= view %>"
   >
     <%- include('partials/navigation-visitor', { navData: (typeof navData !== 'undefined' ? navData
-    : {}) }) %>
+    : {}), compactWallet: true }) %>
 
     <main class="advent advent-scene" id="adventMain">
       <%- include('partials/advent-logo', { size: 'large', href: null }) %>

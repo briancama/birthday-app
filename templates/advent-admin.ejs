@@ -8,7 +8,7 @@
   </head>
   <body class="myspace theme-advent" data-auth="true" data-advent-year="<%= year %>">
     <%- include('partials/navigation-visitor', { navData: (typeof navData !== 'undefined' ? navData
-    : {}) }) %>
+    : {}), compactWallet: true }) %>
 
     <main class="advent advent-admin" id="adventAdminMain">
       <div class="advent-topbar">

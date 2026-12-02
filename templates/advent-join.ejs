@@ -14,7 +14,7 @@
     data-has-push="<%= !!(typeof navData !== 'undefined' && navData && navData.hasPushSubscription) %>"
   >
     <%- include('partials/navigation-visitor', { navData: (typeof navData !== 'undefined' ? navData
-    : {}) }) %>
+    : {}), compactWallet: true }) %>
 
     <main class="advent advent-join" id="adventJoinMain">
       <div class="advent-topbar">
