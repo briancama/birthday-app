@@ -261,7 +261,6 @@ const SPRITE_SIZES = Object.fromEntries(
       "skier",
       "skier-left",
       "skier-side",
-      "skier-other",
       "start",
       "finish",
       "yeti",

@@ -18,9 +18,10 @@ const KEY_ACTIONS = {
 };
 const REPEATS = new Set(["left", "right"]);
 const REPEAT_MS = 150;
-// Pointer zones as a fraction of half the stage width from the skier (who is centered)
-const STRAIGHT_ZONE = 0.14;
-const DIAGONAL_ZONE = 0.5;
+// Pointer zones as a fraction of half the stage width from the skier (who is centered).
+// Exported so the touch zone overlay on the page draws the same bands.
+export const STRAIGHT_ZONE = 0.14;
+export const DIAGONAL_ZONE = 0.5;
 // A drag this far up/down (CSS px) is one flip step; keep dragging for more
 const SWIPE_PX = 28;
 

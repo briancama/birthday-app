@@ -2,7 +2,7 @@
 // navigation, wallet or site award). Engine/renderer/input live in js/advent-ski/.
 import { SkiGame } from "../advent-ski/engine.js";
 import { SkiRenderer } from "../advent-ski/renderer.js";
-import { createInput } from "../advent-ski/input.js";
+import { createInput, STRAIGHT_ZONE, DIAGONAL_ZONE } from "../advent-ski/input.js";
 import { loadSprites, sizesOf } from "../advent-ski/sprites.js";
 import { SPRITE_FILES } from "../advent-ski/sprite-files.js";
 import { mountBoards, fmt } from "../advent-ski/boards.js";
@@ -10,6 +10,8 @@ import { mountBoards, fmt } from "../advent-ski/boards.js";
 const ALERT_MS = 1400;
 const LONG_ALERT_MS = 2600;
 const EXIT_URL = "/advent";
+// Same test the CSS uses to hide key hints on touch screens
+const TOUCH_QUERY = "(hover: none) and (pointer: coarse)";
 
 async function api(method, url, body) {
   const res = await fetch(url, {
@@ -54,6 +56,7 @@ export class AdventSkiPage {
       helpDialog: $("skiHelpDialog"),
       exitDialog: $("skiExitDialog"),
       leave: $("skiLeave"),
+      zones: $("skiZones"),
     };
     this.game = null;
     this.renderer = null;
@@ -179,6 +182,18 @@ export class AdventSkiPage {
     }, ms);
   }
 
+  // Touch screens get a short look at the steering zones as each run starts (CSS plays the
+  // fade; the zone widths come from input.js so they match the real steering).
+  showZones() {
+    if (!matchMedia(TOUCH_QUERY).matches) return;
+    const zones = this.el.zones;
+    zones.hidden = true;
+    // Re-showing restarts the CSS animation from display: none
+    requestAnimationFrame(() => {
+      zones.hidden = false;
+    });
+  }
+
   // ── Run lifecycle ─────────────────────────────────────────────────────────
 
   start() {
@@ -187,6 +202,7 @@ export class AdventSkiPage {
     this.el.alert.hidden = true;
     if (this.game.phase !== "ready") this.game.reset();
     this.game.start();
+    this.showZones();
     this.runRequest = this.data.signed_in
       ? api("POST", `/api/advent/${this.year}/ski/runs`)
           .then((r) => r.runId)
@@ -364,6 +380,12 @@ export class AdventSkiPage {
     on(el.resume, "click", () => this.resume());
     on(el.paused, "pointerdown", (e) => {
       if (e.target === el.paused) this.resume();
+    });
+
+    el.zones.style.setProperty("--ski-zone-straight", STRAIGHT_ZONE);
+    el.zones.style.setProperty("--ski-zone-diagonal", DIAGONAL_ZONE);
+    on(el.zones, "animationend", () => {
+      el.zones.hidden = true;
     });
 
     on(el.help, "click", () => {

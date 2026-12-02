@@ -71,7 +71,7 @@ class AdventAdminPage extends BrispacePage {
     this.drafts = new Map();
     this.dayDrafts = new Map();
     this.status = new Map();
-    this.lowPreview = new Set();
+    this.openVariations = new Set();
     this.level = 1;
     this.track = Object.keys(this.data.labels.categories)[0];
     this.dayNumber = this.initialDay();
@@ -302,9 +302,11 @@ class AdventAdminPage extends BrispacePage {
           <label>How-to
             <textarea name="how_to" rows="3" maxlength="${L.howTo}">${escapeHtml(draft.how_to)}</textarea>
           </label>
-          <label>Low-impact alternative
-            <textarea name="low_impact" rows="2" maxlength="${L.lowImpact}">${escapeHtml(draft.low_impact)}</textarea>
-          </label>
+          <label for="${id("variations")}">Variations</label>
+          <textarea id="${id("variations")}" name="low_impact" rows="3" maxlength="${L.lowImpact}"
+            placeholder="Easier: do them against a wall.&#10;Harder: add a 2-second pause at the bottom."
+            aria-describedby="${id("variations-hint")}">${escapeHtml(draft.low_impact)}</textarea>
+          <p class="advent-admin__hint" id="${id("variations-hint")}">Ways to make it easier or harder. Players tap "Variations" to see it; line breaks are kept.</p>
           <label for="${id("equipment")}">Equipment</label>
           <input id="${id("equipment")}" name="equipment" value="${escapeHtml(draft.equipment_text)}"
             placeholder="Chair, Water bottles" aria-describedby="${id("equipment-hint")}" />
@@ -332,7 +334,7 @@ class AdventAdminPage extends BrispacePage {
   previewHtml(key, draft) {
     return optionCardHtml(
       { ...toBody(draft), key },
-      { level: this.level, low: this.lowPreview.has(key), preview: true }
+      { level: this.level, showVariations: this.openVariations.has(key), preview: true }
     );
   }
 
@@ -489,10 +491,10 @@ class AdventAdminPage extends BrispacePage {
       case "reset":
         this.resetOption(key);
         break;
-      case "low-impact": {
+      case "variations": {
         const previewKey = btn.dataset.key;
-        if (this.lowPreview.has(previewKey)) this.lowPreview.delete(previewKey);
-        else this.lowPreview.add(previewKey);
+        if (this.openVariations.has(previewKey)) this.openVariations.delete(previewKey);
+        else this.openVariations.add(previewKey);
         this.updatePreview(previewKey);
         break;
       }

@@ -336,6 +336,105 @@
   }
 }
 
+/* Start card: keyboard hint by default, touch hint on touch screens (same query as above) */
+.ski-hint--touch {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .ski-hint--keys {
+    display: none;
+  }
+
+  .ski-hint--touch {
+    display: block;
+  }
+}
+
+/* Touch steering guide: five bands centered on the skier, sized from input.js
+   (--ski-zone-straight / --ski-zone-diagonal are fractions of half the stage width, set by the page).
+   Plays once per run start, then advent-ski.js hides it on animationend. */
+.ski-zones {
+  --ski-zones-duration: 2.8s;
+  --ski-zones-hard: rgba(0, 51, 204, 0.16);
+  --ski-zones-gentle: rgba(0, 51, 204, 0.08);
+  --ski-zones-straight: rgba(107, 183, 19, 0.16);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns:
+    calc((1 - var(--ski-zone-diagonal, 0.5)) * 50%)
+    calc((var(--ski-zone-diagonal, 0.5) - var(--ski-zone-straight, 0.14)) * 50%)
+    calc(var(--ski-zone-straight, 0.14) * 100%)
+    calc((var(--ski-zone-diagonal, 0.5) - var(--ski-zone-straight, 0.14)) * 50%)
+    calc((1 - var(--ski-zone-diagonal, 0.5)) * 50%);
+  pointer-events: none;
+  animation: ski-zones-flash var(--ski-zones-duration) ease-out forwards;
+}
+
+.ski-zones[hidden] {
+  display: none;
+}
+
+.ski-zone {
+  display: grid;
+  place-items: center;
+  padding: 0 2px;
+  border-left: 1px dashed rgba(16, 20, 24, 0.25);
+  background: var(--ski-zones-gentle);
+  color: var(--ski-ink);
+  font: 700 11px/1.2 var(--ski-font-mono);
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.ski-zone:first-child {
+  border-left: 0;
+}
+
+.ski-zone--hard {
+  background: var(--ski-zones-hard);
+}
+
+.ski-zone--straight {
+  background: var(--ski-zones-straight);
+  /* "Straight" doesn't fit the narrow band on its side, so it sits upright in a column */
+  writing-mode: vertical-rl;
+}
+
+.ski-zones__hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--ski-pad-size) + var(--ski-edge) * 2);
+  translate: -50% 0;
+  margin: 0;
+  padding: 6px 10px;
+  background: var(--ski-green-ink);
+  color: var(--ski-paper);
+  font: 700 13px var(--ski-font-mono);
+  white-space: nowrap;
+}
+
+@keyframes ski-zones-flash {
+  0% {
+    opacity: 0;
+  }
+  12%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ski-zones {
+    animation-timing-function: step-end;
+  }
+}
+
 /* ── Overlays + cards ───────────────────────────────────────────────────── */
 
 .ski-overlay {

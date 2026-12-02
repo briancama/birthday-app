@@ -806,8 +806,7 @@
 
 .theme-advent .advent-sprite,
 .theme-advent .advent-gate,
-.theme-advent .advent-skier,
-.theme-advent .advent-crowd {
+.theme-advent .advent-skier {
   left: calc(var(--x) * 1%);
   top: calc(var(--y) * 1%);
   translate: -50% -50%;
@@ -838,8 +837,7 @@
 }
 
 .theme-advent .advent-sprite,
-.theme-advent .advent-skier,
-.theme-advent .advent-crowd {
+.theme-advent .advent-skier {
   scale: var(--advent-sprite-scale);
   pointer-events: none;
 }
@@ -1234,7 +1232,6 @@
 :is([data-advent-view="intro"], [data-advent-view="waiting"]) .advent-gates li:not(:first-child),
 :is([data-advent-view="intro"], [data-advent-view="waiting"]) .advent-tracks,
 :is([data-advent-view="intro"], [data-advent-view="waiting"]) .advent-section,
-:is([data-advent-view="intro"], [data-advent-view="waiting"]) .advent-crowd,
 .theme-advent .advent-gate[data-start="true"] .advent-gate__flag,
 .theme-advent .advent-gate[data-start="true"] .advent-gate__gift,
 .theme-advent .advent-gate[data-start="true"] .advent-gate__num {
@@ -1303,19 +1300,8 @@
   transition: none;
 }
 
-.theme-advent .advent-skier[hidden],
-.theme-advent .advent-crowd[hidden] {
+.theme-advent .advent-skier[hidden] {
   display: none;
-}
-
-.theme-advent .advent-crowd {
-  display: flex;
-  margin-top: calc(var(--advent-gate-height) * -1.1);
-  transform-origin: 50% 100%;
-}
-
-.theme-advent .advent-crowd__skier + .advent-crowd__skier {
-  margin-left: -8px;
 }
 
 /* Today: waving flags + bouncing gift */
@@ -1781,6 +1767,8 @@ html.advent-diving {
 @media (min-width: 600px) {
   .theme-advent .advent-options[data-count="2"] {
     grid-template-columns: 1fr 1fr;
+    /* Each card keeps its own height, so opening one card's How to doesn't stretch the other */
+    align-items: start;
   }
 }
 
@@ -1813,6 +1801,7 @@ html.advent-diving {
   border-left: 3px solid var(--advent-green);
   color: var(--advent-ink);
   font-size: 14px;
+  white-space: pre-line;
 }
 
 .theme-advent .advent-chips {
@@ -1848,6 +1837,7 @@ html.advent-diving {
 .theme-advent .advent-howto p {
   margin-top: 0.4rem;
   color: var(--advent-muted);
+  white-space: pre-line;
 }
 
 .theme-advent .advent-howto__links {

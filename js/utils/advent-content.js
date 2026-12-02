@@ -63,7 +63,7 @@ function normalizeOptionContent(body) {
   const howTo = cleanText(src.how_to, L.howTo);
   if (howTo.error) return fail(`Keep the how-to under ${L.howTo} characters.`);
   const lowImpact = cleanText(src.low_impact, L.lowImpact);
-  if (lowImpact.error) return fail(`Keep the low-impact text under ${L.lowImpact} characters.`);
+  if (lowImpact.error) return fail(`Keep the variations under ${L.lowImpact} characters.`);
 
   const rawEquipment = src.equipment == null ? [] : src.equipment;
   if (!Array.isArray(rawEquipment)) return fail("Equipment must be a list.");

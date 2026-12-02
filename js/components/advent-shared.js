@@ -53,12 +53,33 @@ function nameList(names, max = 6) {
   return `${names.slice(0, max).join(", ")} and ${names.length - max} more`;
 }
 
+// Picks are cached per names array, so re-renders don't reshuffle until the data is refetched
+const sampleCache = new WeakMap();
+
+// Up to `count` random names: "Ana, Ben and Cy", or "Ana, Ben, Cy and more" when there are others
+function sampleNames(names, count = 3) {
+  if (!sampleCache.has(names)) {
+    const pool = [...names];
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const picked = pool.slice(0, count);
+    sampleCache.set(
+      names,
+      names.length > count ? `${picked.join(", ")} and more` : nameList(picked)
+    );
+  }
+  return sampleCache.get(names);
+}
+
 export {
   doorState,
   monthDay,
   gateLabel,
   adventRequest,
   nameList,
+  sampleNames,
   localToday,
   escapeHtml,
   onStaleReturn,
