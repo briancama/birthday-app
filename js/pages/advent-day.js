@@ -2,7 +2,7 @@ import { BrispacePage } from "./brispace.js";
 import {
   adventRequest,
   monthDay,
-  nameList,
+  sampleNames,
   localToday,
   escapeHtml,
   onStaleReturn,
@@ -32,7 +32,8 @@ class AdventDayPage extends BrispacePage {
     this.year = document.body.dataset.adventYear;
     this.data = JSON.parse(document.getElementById("adventData").textContent);
     this.level = this.data.me?.level || 1;
-    this.lowImpact = new Set();
+    // Option keys whose Variations text is open (view only, never saved)
+    this.openVariations = new Set();
     this.syncFromDone();
     this.busy = false;
     this.opening = false;
@@ -88,12 +89,11 @@ class AdventDayPage extends BrispacePage {
     this.render();
   }
 
-  // Level + low-impact controls start from the saved pick so the picked card matches it
+  // The level control starts from the saved pick so the picked card matches it
   syncFromDone() {
     const done = this.data.me?.done;
     if (done?.kind !== "exercise") return;
     this.level = done.level;
-    this.lowImpact = new Set(done.low_impact ? [done.exercise_key] : []);
   }
 
   get me() {
@@ -343,18 +343,16 @@ class AdventDayPage extends BrispacePage {
   }
 
   renderOption(o, done) {
-    const low = this.lowImpact.has(o.key);
     let mode = "pick";
     if (done) {
       mode = "switch";
       if (done.kind === "exercise" && done.exercise_key === o.key) {
-        const changed = this.level !== done.level || low !== !!done.low_impact;
-        mode = changed ? "update" : "picked";
+        mode = this.level !== done.level ? "update" : "picked";
       }
     }
     return optionCardHtml(o, {
       level: this.level,
-      low,
+      showVariations: this.openVariations.has(o.key),
       mode,
       stampNow: o.key === this.stampKey,
     });
@@ -363,7 +361,7 @@ class AdventDayPage extends BrispacePage {
   renderPresence(locked) {
     const names = this.data.presence || [];
     if (locked || !names.length) return "";
-    return `<p class="advent-presence">Cleared this gate: ${escapeHtml(nameList(names))}</p>`;
+    return `<p class="advent-presence">Cleared this gate: ${escapeHtml(sampleNames(names))}</p>`;
   }
 
   // ── Actions ────────────────────────────────────────────────────────────────
@@ -384,17 +382,16 @@ class AdventDayPage extends BrispacePage {
     }
     if (action === "unwrap") {
       this.unwrap();
-    } else if (action === "low-impact") {
+    } else if (action === "variations") {
       const key = btn.dataset.key;
-      if (this.lowImpact.has(key)) this.lowImpact.delete(key);
-      else this.lowImpact.add(key);
+      if (this.openVariations.has(key)) this.openVariations.delete(key);
+      else this.openVariations.add(key);
       this.render();
     } else if (action === "check-in") {
       this.checkIn(btn, {
         kind: "exercise",
         exerciseKey: btn.dataset.key,
         level: this.level,
-        lowImpact: this.lowImpact.has(btn.dataset.key),
       });
     } else if (action === "own") {
       this.checkIn(btn, { kind: "own" });

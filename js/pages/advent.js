@@ -4,7 +4,7 @@ import {
   doorState,
   gateLabel,
   monthDay,
-  nameList,
+  sampleNames,
   localToday,
   escapeHtml,
   onStaleReturn,
@@ -13,7 +13,6 @@ import {
 const LAST_DOOR_KEY = "advent-last-door";
 // Shared with js/advent-reveal.js: where the tapped gift sat, as "x% y%" of the viewport
 const ZOOM_KEY = "advent-zoom-origin";
-const CROWD_MAX = 8;
 const DAY_PATH = /\/advent\/day\/(\d+)/;
 // Skier speed in px per ms, and the shortest/longest trip to a tapped gate
 const SKI_SPEED = 0.9;
@@ -193,7 +192,6 @@ class AdventScenePage extends BrispacePage {
     this.renderGates(today, opened);
     this.renderTracks(opened);
     this.renderSkier(opened);
-    this.renderCrowd(todayDoor);
     this.renderLights();
 
     if (!this.scrolled) {
@@ -240,7 +238,7 @@ class AdventScenePage extends BrispacePage {
       </div>
       ${
         names.length
-          ? `<p class="advent-hud__presence">Checked in today: ${escapeHtml(nameList(names))}</p>`
+          ? `<p class="advent-hud__presence">Checked in today: ${escapeHtml(sampleNames(names))}</p>`
           : ""
       }
     `;
@@ -402,27 +400,6 @@ class AdventScenePage extends BrispacePage {
       this.skiing = false;
       window.location.href = link.href;
     }, ms);
-  }
-
-  renderCrowd(todayDoor) {
-    const crowd = document.getElementById("adventCrowd");
-    const names = (todayDoor && this.data.presence[todayDoor.day]) || [];
-    if (!names.length) {
-      crowd.hidden = true;
-      return;
-    }
-    const gate = this.data.layout.gates[todayDoor.day];
-    crowd.style.setProperty("--x", gate.x);
-    crowd.style.setProperty("--y", gate.y);
-    const [w, h] = this.data.layout.sprites["skier-other"];
-    crowd.innerHTML = names
-      .slice(0, CROWD_MAX)
-      .map(
-        () =>
-          `<img class="advent-px advent-crowd__skier" src="/images/advent/sprites/skier-other.png" width="${w}" height="${h}" alt="" />`
-      )
-      .join("");
-    crowd.hidden = false;
   }
 
   renderLights() {

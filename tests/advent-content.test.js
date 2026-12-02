@@ -27,6 +27,14 @@ const cardContext = { escapeHtml };
 vm.runInNewContext(cardSource, cardContext);
 const card = (option, opts) => new JSDOM(cardContext.optionCardHtml(option, opts)).window.document;
 
+// advent-shared.js is an ES module that reads the DOM on load; give it a stub document
+const sharedSource = fs
+  .readFileSync(path.join(root, "js/components/advent-shared.js"), "utf8")
+  .replace(/import[\s\S]*?from "\.\/walktober-lists\.js";/, "")
+  .replace(/export \{[\s\S]*?\};\s*$/, "globalThis.sampleNames = sampleNames;");
+const sharedContext = { document: { querySelector: () => null } };
+vm.runInNewContext(sharedSource, sharedContext);
+
 const valid = {
   name: "  High knees  ",
   detail: "",
@@ -132,6 +140,48 @@ test("option card shows the level's amount, escaped copy and new-tab tutorial li
   const plain = card({ ...option, how_to: null, links: [] }, { level: 1, preview: true });
   assert.equal(plain.querySelector(".advent-howto"), null);
   assert.equal(plain.querySelector('[data-action="check-in"]').disabled, true);
+});
+
+test("variations sit behind a Variations toggle and open on the card when shown", () => {
+  const option = {
+    key: "k",
+    name: "Pushups",
+    amounts: ["8", "16", "24"],
+    low_impact: "Easier: against a wall.\nHarder: add a clap.",
+    equipment: [],
+    links: [],
+  };
+  const closed = card(option, { level: 1 });
+  const toggle = closed.querySelector('[data-action="variations"]');
+  assert.equal(toggle.textContent, "Variations");
+  assert.equal(toggle.getAttribute("aria-pressed"), "false");
+  assert.equal(closed.querySelector(".advent-option__low"), null);
+  assert.match(closed.querySelector(".advent-howto").textContent, /Variations:\s+Easier/);
+
+  const open = card(option, { level: 1, showVariations: true });
+  assert.equal(
+    open.querySelector('[data-action="variations"]').getAttribute("aria-pressed"),
+    "true"
+  );
+  assert.equal(open.querySelector(".advent-option__low").textContent, option.low_impact);
+  assert.equal(
+    card({ ...option, low_impact: null }).querySelector('[data-action="variations"]'),
+    null
+  );
+});
+
+test("presence shows up to 3 random names and stays stable across re-renders", () => {
+  const { sampleNames } = sharedContext;
+  assert.equal(sampleNames(["Ana"]), "Ana");
+  assert.equal(sampleNames(["Ana", "Ben"]).split(" and ").sort().join(","), "Ana,Ben");
+
+  const crew = ["Ana", "Ben", "Cy", "Dee", "Eli", "Fay", "Gus"];
+  const text = sampleNames(crew);
+  assert.match(text, /^\w+, \w+, \w+ and more$/);
+  const picked = text.replace(" and more", "").split(", ");
+  assert.equal(new Set(picked).size, 3);
+  assert.ok(picked.every((name) => crew.includes(name)));
+  assert.equal(sampleNames(crew), text);
 });
 
 test("content migration backfills every scheduled slot without overwriting edits", () => {
