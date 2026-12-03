@@ -142,6 +142,8 @@
   /* Body copy on the sign-up and day pages: softer than ink */
   --advent-slate: #34404c;
   --advent-hero-gift-size: 76px;
+  /* Chairlift chairs relative to the other slope sprites (1 = same size) */
+  --advent-lift-scale: 0.75;
   /* Gate open: the wrapped gift grows into a tap target, then the cards rise in */
   --advent-unwrap-gift-size: 112px;
   --advent-unwrap-gift-px: 4px;
@@ -510,7 +512,9 @@
   position: fixed;
   inset: 0 auto 0 0;
   width: var(--advent-drawer-width);
-  height: 100svh;
+  /* dvh tracks the browser toolbar so the drawer always fills the screen */
+  height: 100vh;
+  height: 100dvh;
   max-height: none;
   margin: 0;
   padding: 3rem 1rem 1rem;
@@ -919,6 +923,56 @@
   }
   100% {
     left: calc(100% - var(--fw) * 1px);
+    opacity: 0;
+  }
+}
+
+/* Chairlifts: a few lone chairs ride up the slope edges at arbitrary times (LIFTS / LIFT_CHAIRS in
+   js/constants/advent.js). Each rides during the first 40% of its own --cycle, then stays hidden,
+   so loops drift apart and chairs show up unpredictably. Chairs center on --x and are never
+   clipped; at the edges they stick a few px past the slope into the page margin.
+   Each chair is a window (--cw × --ch) onto its sprite, shifted by --cx to crop sheet slices.
+   Reduced motion: hidden (pure decoration). */
+.theme-advent .advent-lifts {
+  inset: 0;
+  pointer-events: none;
+}
+
+.theme-advent .advent-lift__chair {
+  position: absolute;
+  left: calc(var(--x) * 1%);
+  top: 100%;
+  width: calc(var(--cw) * 1px);
+  height: calc(var(--ch) * 1px);
+  overflow: hidden;
+  opacity: 0;
+  translate: -50% 0;
+  scale: calc(var(--advent-sprite-scale) * var(--advent-lift-scale));
+  transform-origin: top center;
+}
+
+.theme-advent .advent-lift__chair img {
+  translate: calc(var(--cx) * -1px) 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .theme-advent .advent-lift__chair {
+    animation: advent-lift-ride calc(var(--cycle) * 1s) linear calc(var(--delay) * 1s) infinite;
+  }
+}
+
+@keyframes advent-lift-ride {
+  0% {
+    top: 100%;
+    opacity: 0;
+  }
+  1.5%,
+  38% {
+    opacity: 1;
+  }
+  40%,
+  100% {
+    top: -4%;
     opacity: 0;
   }
 }
@@ -1516,6 +1570,11 @@ html.advent-diving {
     animation: advent-gift-shake 0.36s steps(6) both;
   }
 
+  /* Slope: the skier reached the gate but the day page is still loading */
+  .theme-advent .advent-gate.is-loading .advent-gate__gift {
+    animation: advent-gift-shake 0.36s steps(6) infinite;
+  }
+
   /* Gift just opened: everything below rises in, the cards one after another */
   .theme-advent .advent-day__body[data-reveal] > :not(.advent-options),
   .theme-advent .advent-day__body[data-reveal] .advent-option {
@@ -1713,6 +1772,14 @@ html.advent-diving {
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+/* "yours" on the signed-up track's stamp */
+.theme-advent .advent-stamp__note {
+  margin-left: 0.4em;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  opacity: 0.7;
 }
 
 .theme-advent .advent .advent-levels legend {

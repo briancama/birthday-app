@@ -32,6 +32,8 @@ class AdventDayPage extends BrispacePage {
     this.year = document.body.dataset.adventYear;
     this.data = JSON.parse(document.getElementById("adventData").textContent);
     this.level = this.data.me?.level || 1;
+    // Which track's options are showing (view only; picking from any track counts)
+    this.track = this.defaultTrack();
     // Option keys whose Variations text is open (view only, never saved)
     this.openVariations = new Set();
     this.syncFromDone();
@@ -94,6 +96,25 @@ class AdventDayPage extends BrispacePage {
     const done = this.data.me?.done;
     if (done?.kind !== "exercise") return;
     this.level = done.level;
+    this.track = this.defaultTrack();
+  }
+
+  // The track holding today's pick, else the preview / signed-up track, else the first one
+  defaultTrack() {
+    const tracks = this.data.tracks || {};
+    const pick = this.data.me?.done?.exercise_key;
+    const picked = pick && Object.keys(tracks).find((t) => tracks[t].some((o) => o.key === pick));
+    return (
+      picked ||
+      this.data.preview?.track ||
+      this.data.me?.category ||
+      Object.keys(this.data.labels.categories)[0]
+    );
+  }
+
+  // Options for the track being viewed
+  get options() {
+    return this.data.tracks?.[this.track] || this.data.options || [];
   }
 
   get me() {
@@ -188,7 +209,7 @@ class AdventDayPage extends BrispacePage {
   // A stand-in check-in so the Cleared state can be styled on any day
   sampleDone() {
     if (this.door.kind === "rest") return { kind: "rest" };
-    const o = this.data.options[0];
+    const o = this.options[0];
     if (!o) return { kind: "own" };
     return {
       kind: "exercise",
@@ -311,8 +332,30 @@ class AdventDayPage extends BrispacePage {
   renderPicker(done = null, { closed = false } = {}) {
     const { labels } = this.data;
     const options = closed
-      ? this.data.options.filter((o) => done?.kind === "exercise" && o.key === done.exercise_key)
-      : this.data.options;
+      ? Object.values(this.data.tracks || {})
+          .flat()
+          .filter((o) => done?.kind === "exercise" && o.key === done.exercise_key)
+      : this.options;
+    // Track tabs: browse any track's options; the signed-up one is marked "yours"
+    const trackKeys = Object.keys(this.data.tracks || {});
+    const tracks =
+      closed || trackKeys.length < 2
+        ? ""
+        : `
+        <fieldset class="advent-levels advent-tracks-pick">
+          <legend>Track</legend>
+          ${trackKeys
+            .map(
+              (key) => `
+            <label class="advent-stamp">
+              <input type="radio" name="track" value="${escapeHtml(key)}" ${key === this.track ? "checked" : ""} />
+              <span>${escapeHtml(labels.categories[key]?.label || key)}${
+                key === this.me?.category ? '<small class="advent-stamp__note">active</small>' : ""
+              }</span>
+            </label>`
+            )
+            .join("")}
+        </fieldset>`;
     const sameLevels = closed || options.every((o) => o.same_all_levels);
     const levels = sameLevels
       ? ""
@@ -337,6 +380,7 @@ class AdventDayPage extends BrispacePage {
       own = `<button type="button" class="advent-link advent-own" data-action="own">Did something else today</button>`;
     }
     return `
+      ${tracks}
       ${levels}
       ${cards ? `<div class="advent-options" data-count="${options.length}">${cards}</div>` : ""}
       ${own}`;
@@ -344,7 +388,8 @@ class AdventDayPage extends BrispacePage {
 
   renderOption(o, done) {
     let mode = "pick";
-    if (done) {
+    // Opened with nothing picked yet: cards read as fresh picks
+    if (done && done.kind !== "open") {
       mode = "switch";
       if (done.kind === "exercise" && done.exercise_key === o.key) {
         mode = this.level !== done.level ? "update" : "picked";
@@ -367,6 +412,11 @@ class AdventDayPage extends BrispacePage {
   // ── Actions ────────────────────────────────────────────────────────────────
 
   handleChange(e) {
+    if (e.target.name === "track") {
+      this.track = e.target.value;
+      this.render();
+      return;
+    }
     if (e.target.name !== "level") return;
     this.level = Number(e.target.value);
     this.render();
@@ -400,10 +450,13 @@ class AdventDayPage extends BrispacePage {
     }
   }
 
-  // Shake, lid pops, then the options rise in. Preview just flips to Open (nothing saved).
+  // Opening the gift is the check-in (rest days save as rest). The request runs alongside the
+  // shake + lid pop; the cards rise in once both are done. Preview just flips to Open.
   unwrap() {
     if (this.opening || this.gift.disabled) return;
-    const finish = () => {
+    const save = this.data.preview ? Promise.resolve(null) : this.saveOpen();
+    const finish = async () => {
+      const result = await save;
       this.opening = false;
       if (this.data.preview) this.previewState = "open";
       else {
@@ -413,8 +466,13 @@ class AdventDayPage extends BrispacePage {
           // Private mode: they'll just unwrap again next visit
         }
       }
+      if (result?.lit?.length) {
+        this.showSuccessToast("Gate cleared. The crew just pulled further ahead of the Yeti!");
+      }
       this.revealNext = true;
-      this.render();
+      if (this.door.kind === "rest") this.stampKey = "rest";
+      if (result) await this.refresh();
+      else this.render();
     };
     if (reducedMotion()) {
       finish();
@@ -429,6 +487,19 @@ class AdventDayPage extends BrispacePage {
       }, SHAKE_MS),
       setTimeout(finish, UNWRAP_MS)
     );
+  }
+
+  // Check in as opened; failures keep the gift open but tell the player
+  async saveOpen() {
+    try {
+      return await adventRequest(this.year, "PUT", `/checkins/${this.door.day}`, {
+        kind: "open",
+        localDate: localToday(),
+      });
+    } catch (err) {
+      this.showErrorToast(err.message);
+      return null;
+    }
   }
 
   async checkIn(btn, body) {

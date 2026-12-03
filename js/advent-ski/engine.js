@@ -72,31 +72,37 @@ export const RULES = {
   // Obstacles (things to avoid) thicken with distance: per-cell density eases from
   // START to MAX over RAMP_M meters (progress^EASE keeps the opening wide open).
   // At most 1 per cell until MAX_TWO_AT of the way there.
-  OBSTACLE_DENSITY_START: 0.12,
-  OBSTACLE_DENSITY_MAX: 0.85,
+  OBSTACLE_DENSITY_START: 0.1,
+  OBSTACLE_DENSITY_MAX: 0.72,
   OBSTACLE_RAMP_M: 6000,
   OBSTACLE_EASE: 1.6,
   OBSTACLE_MAX_TWO_AT: 0.35,
   WEIGHTS: { pine: 24, "pine-1": 12, rock: 16, stump: 12, "tree-dead": 10, "pine-big": 10 },
   // Helpers (ramps, moguls) stay steady, thinning by at most HELPER_FADE at full
-  // obstacle density. A helper cell has no obstacles, nor does the cell below a ramp.
+  // obstacle density. A helper cell has no obstacles. The cells straight below a helper
+  // stay clear too, so jumps land on open snow: a ramp flies ~3 cells (slow) to ~7 (top
+  // speed), a mogul hop ~1–3.
   RAMP_CHANCE: 0.035,
   MOGUL_CHANCE: 0.06,
   MOGUL_GROUP: [1, 3],
   HELPER_FADE: 0.25,
-  // Yeti: at 2,000 m he's standing on screen ahead, off to one side. Ski into him and
-  // he gets you; once you're past him he reacts (YETI_REACT) and chases. He gives up after
-  // YETI_GIVE_UP s and turns up again YETI_AGAIN_M later, a little faster each time.
+  LANDING_CLEAR: { ramp: 8, mogul: 3 },
+  // Yeti: from 2,000 m he's standing just below the bottom of the screen, off to one side,
+  // so he scrolls into view already waiting. Ski into him and he gets you; once you're past
+  // him he reacts (YETI_REACT) and chases. He gives up after YETI_GIVE_UP s and turns up
+  // again YETI_AGAIN_M later, YETI_SPEED_STEP faster each time.
   YETI_AT_M: 2000,
   YETI_AGAIN_M: 1000,
-  YETI_AHEAD: 0.55, // how far down the screen (fraction of view height) he stands
+  YETI_BELOW: 56, // px below the bottom edge (his feet), enough to hide the whole sprite
+  YETI_CLEAR: { x: 24, y: 20 }, // no obstacles this close to where he stands
   YETI_SIDE: [36, 90], // px left/right of the skier's line
   YETI_REACT: 0.5,
   YETI_BUMP: { x: 12, y: 8, z: 40 }, // running into him (z = height that clears him)
-  // Escape math (skiing straight at 300 px/s, ~160 px head start): he catches you in
-  // 160 / (speed − 300) s, so with a 14 s chase visits 1–3 are escapable and 4+ need ramps.
-  YETI_SPEED: 302,
-  YETI_SPEED_STEP: 4,
+  // Speed: the skier's top speed on his first visit, then a flat +4% of it per visit
+  // (300, 312, 324 … px/s). Skiing straight at top speed you can't outrun visit 2+
+  // without ramps or a good line.
+  YETI_SPEED: 1,
+  YETI_SPEED_STEP: 0.03,
   YETI_GIVE_UP: 14,
   YETI_CATCH: 10,
   YETI_FRAME: 0.14,
@@ -571,19 +577,20 @@ export class SkiGame {
     this.events.push({ type: "caught" });
   }
 
-  // Standing on screen ahead of the skier, off to a random side, on clear snow
+  // Just below the bottom of the screen, off to a random side, on clear snow, so he scrolls
+  // into view already standing there
   spawnYeti() {
     const s = this.skier;
     const [min, max] = RULES.YETI_SIDE;
     const reach = Math.min(max, this.view.w / 2 - 12);
     const offset = min + this.random() * Math.max(0, reach - min);
     const x = s.x + (this.random() < 0.5 ? -1 : 1) * offset;
-    const y = s.y + this.view.h * RULES.YETI_AHEAD;
-    this.obstacles = this.obstacles.filter((o) => Math.abs(o.x - x) > 24 || Math.abs(o.y - y) > 20);
+    const y = this.camera.y + this.view.h + RULES.YETI_BELOW;
+    this.obstacles = this.obstacles.filter((o) => !this.nearYeti(o.x, o.y, x, y));
     this.yeti = {
       x,
       y,
-      speed: RULES.YETI_SPEED + this.yetiCount * RULES.YETI_SPEED_STEP,
+      speed: RULES.MAX_SPEED * (RULES.YETI_SPEED + this.yetiCount * RULES.YETI_SPEED_STEP),
       t: 0,
       frameT: 0,
       waiting: true,
@@ -596,6 +603,12 @@ export class SkiGame {
 
   eatDuration() {
     return RULES.EAT_GRAB + RULES.EAT_CHEW_STEP * RULES.EAT_CHEW_FRAMES.length + RULES.EAT_CLEAN;
+  }
+
+  // True when (x, y) is too close to where a waiting Yeti stands (or would stand)
+  nearYeti(x, y, yx = this.yeti?.x, yy = this.yeti?.y) {
+    if (yx === undefined) return false;
+    return Math.abs(x - yx) < RULES.YETI_CLEAR.x && Math.abs(y - yy) < RULES.YETI_CLEAR.y;
   }
 
   // ── Frames (state → sprite name) ──────────────────────────────────────────
@@ -681,6 +694,16 @@ export class SkiGame {
     return null;
   }
 
+  // A cell within LANDING_CLEAR cells straight below a ramp (or mogul) gets no obstacles
+  inLandingZone(cx, cy) {
+    const reach = Math.max(RULES.LANDING_CLEAR.ramp, RULES.LANDING_CLEAR.mogul);
+    for (let k = 1; k <= reach; k++) {
+      const helper = this.helperAt(cx, cy - k);
+      if (helper && k <= RULES.LANDING_CLEAR[helper]) return true;
+    }
+    return false;
+  }
+
   fillCell(cx, cy) {
     const C = RULES.CELL;
     const pad = RULES.CELL_PAD;
@@ -693,6 +716,8 @@ export class SkiGame {
     const placed = [];
     const place = (kind, x, y) => {
       if (placed.some((p) => Math.abs(p.x - x) < 24 && Math.abs(p.y - y) < 18)) return;
+      // Cells that fill in after the Yeti appears keep his spot clear too
+      if (this.yeti?.waiting && this.nearYeti(x, y)) return;
       placed.push({ x, y });
       this.addObstacle(kind, x, y);
     };
@@ -710,8 +735,8 @@ export class SkiGame {
       for (let i = 0; i < count; i++) place("mogul", ...spot());
       return;
     }
-    // Keep the landing below a ramp clear
-    if (this.helperAt(cx, cy - 1) === "ramp") return;
+    // Keep the landing below a ramp or mogul clear (jumps fly straight downhill)
+    if (this.inLandingZone(cx, cy)) return;
 
     const progress = this.progressAt(top);
     const density =

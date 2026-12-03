@@ -98,6 +98,23 @@
           ></span>
           <% }) %>
 
+          <div class="advent-lifts" aria-hidden="true">
+            <% advent.layout.lifts.forEach((lift) => { const chair = advent.layout.liftChairs[lift.chair];
+            const [w, h] = advent.layout.sprites[chair.sprite] || [16, 16]; const [cx, cw] =
+            chair.crop || [0, w]; %>
+            <span
+              class="advent-lift__chair"
+              style="--x: <%= lift.x %>; --cycle: <%= lift.cycle %>; --delay: <%= lift.delay %>; --cx: <%= cx %>; --cw: <%= cw %>; --ch: <%= h %>"
+              ><img
+                class="advent-px"
+                src="/images/advent/sprites/<%= chair.sprite %>.png"
+                width="<%= w %>"
+                height="<%= h %>"
+                alt=""
+            /></span>
+            <% }) %>
+          </div>
+
           <svg
             class="advent-tracks"
             id="adventTracks"

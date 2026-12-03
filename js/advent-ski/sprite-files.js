@@ -57,7 +57,7 @@ export const SPRITE_FILES = {
   // "skier-r2": "/images/advent/ski/FILE.png", // optional: mirrors skier-l2
   // "skier-r3": "/images/advent/ski/FILE.png", // optional: mirrors skier-l3
   "skier-air": "/images/advent/sprites/char-03.png",
-  "skier-hold": "/images/advent/sprites/skier-hold.png",
+  "skier-hold": "/images/advent/sprites/skier-hold-new.png",
   "skier-trick-spread": "/images/advent/sprites/char-03.png",
   "skier-trick-flip": "/images/advent/sprites/char-04.png",
   "skier-trick-tuck": "/images/advent/sprites/char-10.png",

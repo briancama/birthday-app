@@ -112,6 +112,17 @@
   outline-offset: 2px;
 }
 
+/* Tap opens focus the panel itself (no ring); keyboard opens land on ×, whose ring stays
+   inside its 44px box so it never spills over the header on small screens. */
+.wallet-portal .wallet-panel__box:focus {
+  outline: none;
+}
+
+.wallet-portal .wallet-panel__close:focus-visible {
+  outline-width: 2px;
+  outline-offset: -4px;
+}
+
 /* Keyboard focus on the piggy lights up the portal rim instead of a floating ring. */
 .wallet-portal .wallet-portal__open:focus-visible {
   outline: none;

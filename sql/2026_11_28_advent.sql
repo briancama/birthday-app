@@ -81,7 +81,8 @@ CREATE TABLE IF NOT EXISTS public.advent_checkins (
   year           integer NOT NULL,
   user_id        uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
   day            smallint NOT NULL,
-  kind           text NOT NULL CHECK (kind IN ('exercise', 'own', 'rest')),
+  -- 'open' = opened the gift, nothing picked yet (sql/2026_12_02_advent_checkin_open.sql)
+  kind           text NOT NULL CHECK (kind IN ('open', 'exercise', 'own', 'rest')),
   exercise_key   text REFERENCES public.advent_exercises(key),
   level          smallint CHECK (level BETWEEN 1 AND 3),
   low_impact     boolean NOT NULL DEFAULT false,

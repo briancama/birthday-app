@@ -396,9 +396,14 @@ class AdventScenePage extends BrispacePage {
     skier.classList.remove("is-waiting");
     skier.style.setProperty("--ski-ms", `${ms}ms`);
     this.placeAtGate(Number(link.dataset.day));
+    // Start loading the day page right away: this page (and the ski) keeps running until the
+    // new page is ready, so the server time hides behind the ski. If the load outlasts the
+    // ski, the gate's gift wiggles until the page swaps.
+    window.location.href = link.href;
+    window.addEventListener("pageshow", () => link.classList.remove("is-loading"), { once: true });
     setTimeout(() => {
       this.skiing = false;
-      window.location.href = link.href;
+      link.classList.add("is-loading");
     }, ms);
   }
 

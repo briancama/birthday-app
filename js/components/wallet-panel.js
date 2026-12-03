@@ -78,6 +78,21 @@ class WalletPanel {
     this.setBalance(this.portal.dataset.walletUnits);
     this.setupPortalDrag(signal);
     this.setupRestoreDrag(signal);
+    this.lastInputWasPointer = false;
+    document.addEventListener(
+      "pointerdown",
+      () => {
+        this.lastInputWasPointer = true;
+      },
+      { signal, capture: true }
+    );
+    document.addEventListener(
+      "keydown",
+      () => {
+        this.lastInputWasPointer = false;
+      },
+      { signal, capture: true }
+    );
     try {
       this.setTucked(this.compact || localStorage.getItem(PORTAL_STORAGE_KEY) === "1", false);
     } catch (error) {
@@ -427,7 +442,14 @@ class WalletPanel {
     this.portal.style.setProperty("--wallet-portal-inner-radius", `${Math.ceil(radius + 1)}px`);
     void scene.offsetWidth;
     scene.classList.add("is-revealed");
-    this.box.querySelector(".wallet-panel__close").focus();
+    // Keyboard opens land on × (with its ring); tap/click opens focus the panel quietly so
+    // phones don't get a focus box over the header.
+    if (this.lastInputWasPointer) {
+      this.box.tabIndex = -1;
+      this.box.focus({ preventScroll: true });
+    } else {
+      this.box.querySelector(".wallet-panel__close").focus();
+    }
     this.updateActivityHint();
     this.activateWallet();
   }

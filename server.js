@@ -1333,17 +1333,21 @@ app.get(
   "/advent/day/:day",
   renderAdvent("advent-day", async (season, userId, req, res) => {
     const day = apiAdventRouter.parseDay(req.params.day);
-    const dayRow = day ? await apiAdventRouter.getDay(season.year, day) : null;
+    // Independent lookups run together; the participant is reused by the payload
+    const [dayRow, preview, participant] = await Promise.all([
+      day ? apiAdventRouter.getDay(season.year, day) : null,
+      apiAdventRouter.readPreview(req, userId),
+      apiAdventRouter.getParticipant(season.year, userId),
+    ]);
     if (!dayRow) {
       res.redirect("/advent");
       return null;
     }
-    const preview = await apiAdventRouter.readPreview(req, userId);
-    if (!preview && userId && !(await apiAdventRouter.getParticipant(season.year, userId))) {
+    if (!preview && userId && !participant) {
       res.redirect("/advent/join");
       return null;
     }
-    return apiAdventRouter.buildDayPayload(season, dayRow, userId, preview);
+    return apiAdventRouter.buildDayPayload(season, dayRow, userId, preview, participant);
   })
 );
 // Content dashboard: admins only; everyone else lands on the calendar

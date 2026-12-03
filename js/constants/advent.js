@@ -121,6 +121,25 @@ const CRITTERS = [
   { sprite: "dog-walk", frames: 2, y: 64.5, duration: 34, delay: 14 },
 ];
 
+// Chairlifts: just a little taste, not a real lift. A few lone chairs ride up the slope edges
+// (outside the gates at x 18–84) at arbitrary times. Each chair rides during the first part of its
+// own loop, then stays hidden; different loop lengths drift in and out of sync, so chairs show up
+// unpredictably with long empty gaps.
+// x = % of slope width, cycle = seconds per loop, delay = seconds before its first ride
+// (negative = already mid-ride on load).
+// Chair kinds: obj-07 is the empty chair, ski-chair-filled has riders. Sizes come from the PNGs.
+// Optional `crop` = [x offset, width] in sprite px windows part of a sprite.
+const LIFT_CHAIRS = {
+  empty: { sprite: "obj-07" },
+  riders: { sprite: "ski-chair-filled" },
+};
+const LIFTS = [
+  { chair: "riders", x: 3, cycle: 95, delay: -12 },
+  { chair: "empty", x: 97, cycle: 133, delay: 24 },
+  { chair: "riders", x: 96, cycle: 175, delay: 71 },
+  { chair: "empty", x: 4, cycle: 151, delay: 118 },
+];
+
 // Crew stats meter: the stage shown once the crew reaches `from` % of the group target.
 // Sprites are strips from scripts/slice-advent-sprites.js; 2-frame stages animate.
 const METER_STAGES = [
@@ -156,6 +175,8 @@ module.exports = {
   GATES,
   SCENERY,
   CRITTERS,
+  LIFTS,
+  LIFT_CHAIRS,
   METER_STAGES,
   signupAchievementKey,
   formatAmount,

@@ -12,6 +12,8 @@ const {
   GATES,
   SCENERY,
   CRITTERS,
+  LIFTS,
+  LIFT_CHAIRS,
   METER_STAGES,
   signupAchievementKey,
 } = require("../js/constants/advent");
@@ -257,6 +259,7 @@ const SPRITE_SIZES = Object.fromEntries(
     ...new Set([
       ...SCENERY.map((s) => s[2]),
       ...CRITTERS.map((c) => c.sprite),
+      ...Object.values(LIFT_CHAIRS).map((c) => c.sprite),
       ...METER_STAGES.map((s) => s.sprite),
       "skier",
       "skier-left",
@@ -280,6 +283,8 @@ function sceneLayout() {
     gates: GATES,
     scenery: SCENERY,
     critters: CRITTERS,
+    lifts: LIFTS,
+    liftChairs: LIFT_CHAIRS,
     meter: METER_STAGES,
     sections: SECTIONS.map((s) => ({ days: s.days })),
     sprites: SPRITE_SIZES,
@@ -309,25 +314,16 @@ async function buildScenePayload(season, userId) {
 }
 
 // The day's options for a track: edited content (advent_option_content) over the library.
+// The schedule row and the edited content load together; exercises follow once keys are known.
 async function getOptions(year, day, category) {
-  const { data: row, error } = await supabase
-    .from("advent_schedule")
-    .select("option_a, option_b")
-    .eq("year", year)
-    .eq("day", day)
-    .eq("category", category)
-    .maybeSingle();
-  if (error) throw error;
-  if (!row) return [];
-  const slots = SLOTS.map((slot) => [slot, row[`option_${slot}`]]).filter(([, key]) => key);
-  const [exercises, content] = await Promise.all([
+  const [schedule, content] = await Promise.all([
     supabase
-      .from("advent_exercises")
-      .select(EXERCISE_COLUMNS)
-      .in(
-        "key",
-        slots.map(([, key]) => key)
-      ),
+      .from("advent_schedule")
+      .select("option_a, option_b")
+      .eq("year", year)
+      .eq("day", day)
+      .eq("category", category)
+      .maybeSingle(),
     supabase
       .from("advent_option_content")
       .select(CONTENT_COLUMNS)
@@ -335,8 +331,19 @@ async function getOptions(year, day, category) {
       .eq("day", day)
       .eq("category", category),
   ]);
-  if (exercises.error) throw exercises.error;
+  if (schedule.error) throw schedule.error;
   if (content.error) throw content.error;
+  const row = schedule.data;
+  if (!row) return [];
+  const slots = SLOTS.map((slot) => [slot, row[`option_${slot}`]]).filter(([, key]) => key);
+  const exercises = await supabase
+    .from("advent_exercises")
+    .select(EXERCISE_COLUMNS)
+    .in(
+      "key",
+      slots.map(([, key]) => key)
+    );
+  if (exercises.error) throw exercises.error;
   return slots
     .map(([slot, key]) =>
       toOption(
@@ -357,26 +364,40 @@ async function readPreview(req, userId) {
   return { track: CATEGORIES[q.track] ? q.track : null };
 }
 
-async function buildDayPayload(season, dayRow, userId, preview = null) {
+// Every track's options for a day, in parallel: { strength: [...], cardio: [...], general: [...] }.
+// Players can browse (and pick from) any track on the day page.
+async function getTrackOptions(year, day) {
+  const keys = Object.keys(CATEGORIES);
+  const lists = await Promise.all(keys.map((category) => getOptions(year, day, category)));
+  return Object.fromEntries(keys.map((category, i) => [category, lists[i]]));
+}
+
+// `participant` can be passed in when the caller already looked it up (undefined = fetch it).
+// Options for every track load alongside check-ins/presence/days once a track is known.
+async function buildDayPayload(season, dayRow, userId, preview = null, participantIn = undefined) {
   const year = season.year;
   const date = doorDate(season, dayRow.day);
   const unlocked = !!preview || date <= latestPossibleToday();
-  const [participant, checkins, presence, days] = await Promise.all([
-    getParticipant(year, userId),
-    userId ? getMyCheckins(year, userId) : Promise.resolve([]),
-    unlocked ? getPresence(season, dayRow.day) : Promise.resolve({}),
-    getDays(year),
-  ]);
+  const participant =
+    participantIn === undefined ? await getParticipant(year, userId) : participantIn;
   const track = preview
     ? preview.track || (participant && participant.category) || Object.keys(CATEGORIES)[0]
     : participant && participant.category;
-  const options =
-    track && unlocked && dayRow.kind !== "rest" ? await getOptions(year, dayRow.day, track) : [];
+  const [checkins, presence, days, tracks] = await Promise.all([
+    userId ? getMyCheckins(year, userId) : Promise.resolve([]),
+    unlocked ? getPresence(season, dayRow.day) : Promise.resolve({}),
+    getDays(year),
+    track && unlocked && dayRow.kind !== "rest"
+      ? getTrackOptions(year, dayRow.day)
+      : Promise.resolve({}),
+  ]);
+  const options = tracks[track] || [];
   const mine = checkins.find((c) => c.day === dayRow.day) || null;
   let done = null;
   if (mine) {
-    // The player may have switched category since checking in, so look the exercise up directly
-    let exercise = options.find((o) => o.key === mine.exercise_key) || null;
+    // Picks can come from any track; fall back to the library if the exercise left the schedule
+    const allOptions = Object.values(tracks).flat();
+    let exercise = allOptions.find((o) => o.key === mine.exercise_key) || null;
     if (mine.exercise_key && !exercise) {
       const { data, error } = await supabase
         .from("advent_exercises")
@@ -412,6 +433,7 @@ async function buildDayPayload(season, dayRow, userId, preview = null) {
         }
       : null,
     options,
+    tracks,
     presence: presence[dayRow.day] || [],
     preview: preview ? { track } : null,
   };
@@ -619,7 +641,9 @@ router.put("/advent/:year/me", async (req, res) => {
 });
 
 // ── PUT /api/advent/:year/checkins/:day ──────────────────────────────────────
-// Body: { kind: exercise|own|rest, exerciseKey?, level?, lowImpact?, localDate }
+// Body: { kind: open|exercise|own|rest, exerciseKey?, level?, lowImpact?, localDate }
+// Opening the gift sends `open` (rest days always save as `rest`); that clears the gate.
+// A later pick (exercise/own) updates the same row. `open` never overwrites an existing row.
 router.put("/advent/:year/checkins/:day", async (req, res) => {
   try {
     const ctx = await loadWritableDoor(req, res);
@@ -633,7 +657,7 @@ router.put("/advent/:year/checkins/:day", async (req, res) => {
 
     const isRest = ctx.dayRow.kind === "rest";
     const kind = isRest ? "rest" : body.kind;
-    if (!["exercise", "own", "rest"].includes(kind) || (kind === "rest") !== isRest) {
+    if (!["open", "exercise", "own", "rest"].includes(kind) || (kind === "rest") !== isRest) {
       return res.status(400).json({ error: "That check-in doesn't fit this door." });
     }
 
@@ -648,7 +672,9 @@ router.put("/advent/:year/checkins/:day", async (req, res) => {
       is_backfill: !!localDate && localDate > ctx.date,
     };
     if (kind === "exercise") {
-      const options = await getOptions(ctx.year, ctx.day, ctx.participant.category);
+      // Any track's option counts: players can browse every track on the day page
+      const tracks = await getTrackOptions(ctx.year, ctx.day);
+      const options = Object.values(tracks).flat();
       const level = Number(body.level);
       if (!options.some((o) => o.key === body.exerciseKey)) {
         return res.status(400).json({ error: "Pick one of today's options." });
@@ -659,8 +685,8 @@ router.put("/advent/:year/checkins/:day", async (req, res) => {
       row.low_impact = body.lowImpact === true;
     }
 
-    // First pick clears the gate; picking again just switches the choice. A switch keeps
-    // checked_in_at and is_backfill and can't light new sections.
+    // First check-in (usually opening the gift) clears the gate; a later pick just updates the
+    // choice. An update keeps checked_in_at and is_backfill and can't light new sections.
     const { data: existing, error: findErr } = await supabase
       .from("advent_checkins")
       .select("day")
@@ -669,6 +695,10 @@ router.put("/advent/:year/checkins/:day", async (req, res) => {
       .eq("day", ctx.day)
       .maybeSingle();
     if (findErr) throw findErr;
+    // Re-opening (or a rest day opened twice) leaves any existing check-in alone
+    if (existing && (kind === "open" || kind === "rest")) {
+      return res.json({ ok: true, switched: false, lit: [] });
+    }
     if (existing) {
       const { error } = await supabase
         .from("advent_checkins")
