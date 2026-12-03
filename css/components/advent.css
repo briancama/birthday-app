@@ -1907,9 +1907,34 @@ html.advent-diving {
   white-space: pre-line;
 }
 
+/* Tutorial links: flush left with a small marker instead of an indented bullet list; two
+   columns when the card has room (--advent-link-col-min per column), one on narrow cards */
 .theme-advent .advent-howto__links {
-  margin: 0.4rem 0 0;
-  padding-left: 1.1rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--advent-link-col-min, 9.5rem), 1fr));
+  gap: 0.3rem 1rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.theme-advent .advent-howto__links li {
+  display: flex;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.theme-advent .advent-howto__links li::before {
+  content: "›";
+  flex-shrink: 0;
+  color: var(--advent-green-ink);
+  font-weight: 700;
+}
+
+.theme-advent .advent-howto__links a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .theme-advent .advent-option__actions {

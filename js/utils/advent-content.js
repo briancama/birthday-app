@@ -8,7 +8,7 @@ const CONTENT_LIMITS = {
   amount: 120,
   howTo: 1000,
   lowImpact: 500,
-  links: 5,
+  links: 10,
   linkLabel: 80,
   url: 500,
   equipment: 6,
