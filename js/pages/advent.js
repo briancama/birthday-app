@@ -418,7 +418,9 @@ class AdventScenePage extends BrispacePage {
 
   scrollToToday(todayDoor) {
     const nav = performance.getEntriesByType("navigation")[0];
-    if (!todayDoor || location.hash || nav?.type === "back_forward") return;
+    // Before joining only START shows; the slope window is overflow-hidden, so scrolling to a
+    // later (hidden) gate would push START out of view.
+    if (this.view !== "run" || !todayDoor || location.hash || nav?.type === "back_forward") return;
     const gate = document.querySelector(`.advent-gate[data-day="${todayDoor.day}"]`);
     gate?.scrollIntoView({ block: "center" });
   }
