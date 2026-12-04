@@ -1920,6 +1920,7 @@ html.advent-diving {
 
 .theme-advent .advent-howto__links li {
   display: flex;
+  align-items: center;
   gap: 0.35rem;
   min-width: 0;
 }
@@ -1929,6 +1930,9 @@ html.advent-diving {
   flex-shrink: 0;
   color: var(--advent-green-ink);
   font-weight: 700;
+  line-height: 1;
+  /* The glyph sits low in its box; nudge it to the text's visual middle */
+  translate: 0 var(--advent-link-marker-nudge, -0.08em);
 }
 
 .theme-advent .advent-howto__links a {
