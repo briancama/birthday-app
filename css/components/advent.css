@@ -1958,21 +1958,25 @@ html.advent-diving {
   font-size: 14px;
 }
 
-/* Today's pick: red frame + stamp tilt, like a picked sign-up card. The others step back. */
-.theme-advent .advent-option:is([data-mode="picked"], [data-mode="update"]) {
+/* Checked off: red frame + stamp tilt, like a picked sign-up card. Unchecked cards stay as-is. */
+.theme-advent .advent-option:is([data-mode="done"], [data-mode="update"]) {
   --advent-card-frame: var(--advent-red);
   --advent-card-frame-light: var(--advent-red-light);
   --advent-card-border: var(--advent-stamp-color);
   transform: rotate(calc(var(--advent-stamp-tilt) / 2));
 }
 
-.theme-advent .advent-option[data-mode="switch"] {
-  --advent-card-extrude: 2px;
-  opacity: 0.8;
+/* Undo sits on the right like the main button; "Save level" follows it */
+.theme-advent .advent-option__actions .advent-option__undo {
+  margin-left: auto;
 }
 
-.theme-advent .advent-option[data-mode="switch"]:is(:hover, :focus-within) {
-  opacity: 1;
+.theme-advent .advent-option__actions .advent-option__undo + .advent-button {
+  margin-left: 0;
+}
+
+.theme-advent .advent-own--picked .advent-link {
+  margin-left: 0.75rem;
 }
 
 .theme-advent .advent .advent-option__stamp,

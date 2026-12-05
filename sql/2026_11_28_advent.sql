@@ -81,7 +81,9 @@ CREATE TABLE IF NOT EXISTS public.advent_checkins (
   year           integer NOT NULL,
   user_id        uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
   day            smallint NOT NULL,
-  -- 'open' = opened the gift, nothing picked yet (sql/2026_12_02_advent_checkin_open.sql)
+  -- 'open' = opened the gift (sql/2026_12_02_advent_checkin_open.sql). exercise/own and the
+  -- exercise_key/level/low_impact columns are legacy: marks live in advent_checkin_items
+  -- (sql/2026_12_04_advent_checkin_items.sql)
   kind           text NOT NULL CHECK (kind IN ('open', 'exercise', 'own', 'rest')),
   exercise_key   text REFERENCES public.advent_exercises(key),
   level          smallint CHECK (level BETWEEN 1 AND 3),

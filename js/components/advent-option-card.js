@@ -3,14 +3,21 @@ import { escapeHtml } from "./advent-shared.js";
 // One option card. Shared by the day page and the /advent/admin preview so both render the same.
 // o = { key, name, detail, amounts[3], how_to, low_impact, equipment[], links[{ label, url }] }
 // low_impact holds the "Variations" copy (easier/harder ways to do it); the column name is historical.
-// mode: "pick" (not chosen yet) | "picked" (today's pick, stamped) | "update" (picked, but the
-// level changed) | "switch" (another option once one is picked)
+// mode: "todo" (not checked off) | "done" (checked off, stamped) | "update" (checked off at
+// another level than the one showing). readOnly drops the buttons (season over).
 // showVariations opens the variations text on the card. stampNow plays the stamp-down animation.
-const ACTION_LABELS = { pick: "This one", update: "Save change", switch: "Switch to this" };
+const ACTION_LABELS = { todo: "Did it", update: "Save level" };
 
 function optionCardHtml(
   o,
-  { level = 1, showVariations = false, preview = false, mode = "pick", stampNow = false } = {}
+  {
+    level = 1,
+    showVariations = false,
+    preview = false,
+    mode = "todo",
+    readOnly = false,
+    stampNow = false,
+  } = {}
 ) {
   const chips = (o.equipment || []).length
     ? `<ul class="advent-chips">${o.equipment.map((e) => `<li>${escapeHtml(e)}</li>`).join("")}</ul>`
@@ -36,14 +43,21 @@ function optionCardHtml(
     : "";
   const key = escapeHtml(o.key);
   const disabled = preview ? " disabled" : "";
-  const action =
-    mode === "picked"
-      ? ""
-      : `<button type="button" class="advent-button" data-action="check-in" data-key="${key}"${disabled}>${
-          ACTION_LABELS[mode] || ACTION_LABELS.pick
-        }</button>`;
-  const isPick = mode === "picked" || mode === "update";
-  const stamp = isPick ? `<p class="advent-option__stamp">Today's pick</p>` : "";
+  const isDone = mode === "done" || mode === "update";
+  let action = "";
+  if (!readOnly) {
+    const save =
+      mode === "done"
+        ? ""
+        : `<button type="button" class="advent-button" data-action="mark" data-key="${key}"${disabled}>${
+            ACTION_LABELS[mode] || ACTION_LABELS.todo
+          }</button>`;
+    const undo = isDone
+      ? `<button type="button" class="advent-link advent-option__undo" data-action="unmark" data-key="${key}">Undo</button>`
+      : "";
+    action = `${undo}${save}`;
+  }
+  const stamp = isDone ? `<p class="advent-option__stamp">Done</p>` : "";
   return `
     <article class="advent-option" data-key="${key}" data-mode="${mode}" data-variations="${showVariations}"${
       stampNow ? " data-stamp-now" : ""

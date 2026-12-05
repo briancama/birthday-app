@@ -16,6 +16,7 @@ const {
   LIFT_CHAIRS,
   METER_STAGES,
   signupAchievementKey,
+  formatAmount,
 } = require("../js/constants/advent");
 const {
   CONTENT_LIMITS,
@@ -27,6 +28,8 @@ const {
 
 const supabase = getSupabase();
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Same shape as advent_exercises.key; also keeps keys safe inside PostgREST filters
+const EXERCISE_KEY_REGEX = /^[a-z][a-z0-9_]*$/;
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const DOORS = 24;
 const PRESENCE_LIMIT = 40;
@@ -36,6 +39,9 @@ const EXERCISE_COLUMNS =
 const CONTENT_COLUMNS =
   "day, category, slot, name, detail, amounts, how_to, low_impact, links, equipment, updated_at";
 const SLOTS = ["a", "b"];
+// Check-off item key for "did something else" (exercise keys can't be 'own', see the SQL)
+const OWN_ITEM = "own";
+const ITEM_COLUMNS = "item_key, kind, exercise_key, level, category, amount_text, done_at";
 
 // Dev-only: ADVENT_DEV_TODAY=YYYY-MM-DD pins "today" so any door can be opened and checked
 // into without waiting for December. Ignored in production. The pages get it via a meta tag.
@@ -184,10 +190,23 @@ async function getParticipant(year, userId) {
 async function getMyCheckins(year, userId) {
   const { data, error } = await supabase
     .from("advent_checkins")
-    .select("day, kind, exercise_key, level, low_impact, is_backfill")
+    .select("day, kind, is_backfill")
     .eq("year", year)
     .eq("user_id", userId)
     .order("day");
+  if (error) throw error;
+  return data || [];
+}
+
+// What the player checked off on one gate, oldest first
+async function getMyItems(year, userId, day) {
+  const { data, error } = await supabase
+    .from("advent_checkin_items")
+    .select(ITEM_COLUMNS)
+    .eq("year", year)
+    .eq("user_id", userId)
+    .eq("day", day)
+    .order("done_at");
   if (error) throw error;
   return data || [];
 }
@@ -383,8 +402,9 @@ async function buildDayPayload(season, dayRow, userId, preview = null, participa
   const track = preview
     ? preview.track || (participant && participant.category) || Object.keys(CATEGORIES)[0]
     : participant && participant.category;
-  const [checkins, presence, days, tracks] = await Promise.all([
+  const [checkins, items, presence, days, tracks] = await Promise.all([
     userId ? getMyCheckins(year, userId) : Promise.resolve([]),
+    userId ? getMyItems(year, userId, dayRow.day) : Promise.resolve([]),
     unlocked ? getPresence(season, dayRow.day) : Promise.resolve({}),
     getDays(year),
     track && unlocked && dayRow.kind !== "rest"
@@ -393,30 +413,8 @@ async function buildDayPayload(season, dayRow, userId, preview = null, participa
   ]);
   const options = tracks[track] || [];
   const mine = checkins.find((c) => c.day === dayRow.day) || null;
-  let done = null;
-  if (mine) {
-    // Picks can come from any track; fall back to the library if the exercise left the schedule
-    const allOptions = Object.values(tracks).flat();
-    let exercise = allOptions.find((o) => o.key === mine.exercise_key) || null;
-    if (mine.exercise_key && !exercise) {
-      const { data, error } = await supabase
-        .from("advent_exercises")
-        .select(EXERCISE_COLUMNS)
-        .eq("key", mine.exercise_key)
-        .maybeSingle();
-      if (error) throw error;
-      exercise = data ? toExercise(data) : null;
-    }
-    done = {
-      kind: mine.kind,
-      exercise_key: mine.exercise_key,
-      level: mine.level,
-      low_impact: mine.low_impact,
-      is_backfill: mine.is_backfill,
-      exercise_name: exercise ? exercise.name : null,
-      amount: exercise && mine.level ? exercise.amounts[mine.level - 1] : null,
-    };
-  }
+  // done = the opened gate plus everything checked off on it (from any track)
+  const done = mine ? { kind: mine.kind, is_backfill: mine.is_backfill, items } : null;
   return {
     season: describeSeason(season),
     server_today: pacificToday(),
@@ -520,7 +518,12 @@ async function loadWritableDoor(req, res) {
     res.status(400).json({ error: "That door doesn't exist." });
     return null;
   }
-  const season = await getSeason(year);
+  // Season, day and participant load together (one round trip); errors are checked in order
+  const [season, dayRow, participant] = await Promise.all([
+    getSeason(year),
+    getDay(year, day),
+    getParticipant(year, userId),
+  ]);
   if (!season) {
     res.status(404).json({ error: "Advent season not found" });
     return null;
@@ -534,10 +537,6 @@ async function loadWritableDoor(req, res) {
     res.status(400).json({ error: "Too early. This gate isn't open yet." });
     return null;
   }
-  const [dayRow, participant] = await Promise.all([
-    getDay(year, day),
-    getParticipant(year, userId),
-  ]);
   if (!dayRow) {
     res.status(404).json({ error: "That door doesn't exist." });
     return null;
@@ -641,100 +640,201 @@ router.put("/advent/:year/me", async (req, res) => {
 });
 
 // ── PUT /api/advent/:year/checkins/:day ──────────────────────────────────────
-// Body: { kind: open|exercise|own|rest, exerciseKey?, level?, lowImpact?, localDate }
-// Opening the gift sends `open` (rest days always save as `rest`); that clears the gate.
-// A later pick (exercise/own) updates the same row. `open` never overwrites an existing row.
-router.put("/advent/:year/checkins/:day", async (req, res) => {
+// Player's local date from the body (for is_backfill); null if missing or bogus.
+// Returns false (after sending 400) when the door isn't open yet in their timezone.
+function readLocalDate(body, ctx, res) {
+  const localDate = isRealDate(body.localDate) ? body.localDate : null;
+  if (localDate && localDate < ctx.date) {
+    res.status(400).json({ error: "Too early. This gate isn't open yet." });
+    return false;
+  }
+  return localDate;
+}
+
+// Lights any sections the crew just reached and notifies everyone. Never fails the check-in.
+async function lightAndNotify(season) {
   try {
-    const ctx = await loadWritableDoor(req, res);
-    if (!ctx) return;
-    const body = req.body || {};
-
-    const localDate = isRealDate(body.localDate) ? body.localDate : null;
-    if (localDate && localDate < ctx.date) {
-      return res.status(400).json({ error: "Too early. This gate isn't open yet." });
+    const lit = await lightNewSections(season);
+    if (lit.length) {
+      notifySections(season.year, lit).catch((err) =>
+        console.warn("Advent milestone notify failed:", err.message || err)
+      );
     }
+    return lit;
+  } catch (err) {
+    console.warn("Advent milestone check failed:", err.message || err);
+    return [];
+  }
+}
 
-    const isRest = ctx.dayRow.kind === "rest";
-    const kind = isRest ? "rest" : body.kind;
-    if (!["open", "exercise", "own", "rest"].includes(kind) || (kind === "rest") !== isRest) {
-      return res.status(400).json({ error: "That check-in doesn't fit this door." });
-    }
+// Opens the gate (kind open|rest) if it isn't already. Only a new row clears the gate and can
+// light sections; an existing check-in is left alone.
+async function ensureCheckin(ctx, kind, localDate) {
+  const { data, error } = await supabase
+    .from("advent_checkins")
+    .upsert(
+      {
+        year: ctx.year,
+        user_id: ctx.userId,
+        day: ctx.day,
+        kind,
+        is_backfill: !!localDate && localDate > ctx.date,
+      },
+      { onConflict: "year,user_id,day", ignoreDuplicates: true }
+    )
+    .select("day");
+  if (error) throw error;
+  if (!data || !data.length) return [];
+  return lightAndNotify(ctx.season);
+}
 
-    const row = {
-      year: ctx.year,
-      user_id: ctx.userId,
-      day: ctx.day,
-      kind,
-      exercise_key: null,
-      level: null,
-      low_impact: false,
-      is_backfill: !!localDate && localDate > ctx.date,
-    };
-    if (kind === "exercise") {
-      // Any track's option counts: players can browse every track on the day page
-      const tracks = await getTrackOptions(ctx.year, ctx.day);
-      const options = Object.values(tracks).flat();
-      const level = Number(body.level);
-      if (!options.some((o) => o.key === body.exerciseKey)) {
-        return res.status(400).json({ error: "Pick one of today's options." });
-      }
-      if (!LEVELS[level]) return res.status(400).json({ error: "Pick a level." });
-      row.exercise_key = body.exerciseKey;
-      row.level = level;
-      row.low_impact = body.lowImpact === true;
-    }
+// Builds an item row for an exercise key (any track's option today) or OWN_ITEM, or { error }.
+// Snapshots the track and the amount the card showed; library numbers only when they still match.
+// One round trip: the day's schedule rows offering the key, the day's edited copy and the
+// library exercise load together.
+async function buildItem(ctx, itemKey, rawLevel) {
+  if (itemKey === OWN_ITEM) return { row: { kind: "own" } };
+  if (!EXERCISE_KEY_REGEX.test(itemKey || "")) return { error: "Pick one of today's options." };
+  const level = Number(rawLevel);
+  const [schedule, content, exercise] = await Promise.all([
+    supabase
+      .from("advent_schedule")
+      .select("category, option_a, option_b")
+      .eq("year", ctx.year)
+      .eq("day", ctx.day)
+      .or(`option_a.eq.${itemKey},option_b.eq.${itemKey}`),
+    supabase
+      .from("advent_option_content")
+      .select(CONTENT_COLUMNS)
+      .eq("year", ctx.year)
+      .eq("day", ctx.day),
+    supabase.from("advent_exercises").select(EXERCISE_COLUMNS).eq("key", itemKey).maybeSingle(),
+  ]);
+  for (const r of [schedule, content, exercise]) if (r.error) throw r.error;
+  // Same track order as the day page when an exercise is on more than one track
+  const row = Object.keys(CATEGORIES)
+    .map((c) => (schedule.data || []).find((s) => s.category === c))
+    .find(Boolean);
+  if (!row) return { error: "Pick one of today's options." };
+  if (!LEVELS[level]) return { error: "Pick a level." };
+  const slot = SLOTS.find((s) => row[`option_${s}`] === itemKey);
+  const option = toOption(
+    itemKey,
+    exercise.data,
+    (content.data || []).find((c) => c.category === row.category && c.slot === slot),
+    slot
+  );
+  const amountText = (option?.amounts || [])[level - 1] || null;
+  const lib = exercise.data;
+  const exact = !!lib && amountText === formatAmount(lib, level);
+  return {
+    row: {
+      kind: "exercise",
+      exercise_key: itemKey,
+      level,
+      category: row.category,
+      amount_text: amountText,
+      unit: exact ? lib.unit : null,
+      amount: exact ? lib[`level_${level}`] : null,
+      per_side: exact ? lib.per_side : null,
+    },
+  };
+}
 
-    // First check-in (usually opening the gift) clears the gate; a later pick just updates the
-    // choice. An update keeps checked_in_at and is_backfill and can't light new sections.
-    const { data: existing, error: findErr } = await supabase
+// Checks off one item (opening the gate first if needed). Re-marking updates the level and
+// snapshot but keeps done_at. Shared by the item route and old-style exercise/own check-ins.
+async function markItem(ctx, itemKey, level, localDate, res) {
+  if (ctx.dayRow.kind === "rest") {
+    return res.status(400).json({ error: "Rest days have nothing to check off." });
+  }
+  // Validation and "is the gate already open?" share one round trip; opening is skipped if so
+  const [built, existing] = await Promise.all([
+    buildItem(ctx, itemKey, level),
+    supabase
       .from("advent_checkins")
       .select("day")
       .eq("year", ctx.year)
       .eq("user_id", ctx.userId)
       .eq("day", ctx.day)
-      .maybeSingle();
-    if (findErr) throw findErr;
-    // Re-opening (or a rest day opened twice) leaves any existing check-in alone
-    if (existing && (kind === "open" || kind === "rest")) {
-      return res.json({ ok: true, switched: false, lit: [] });
-    }
-    if (existing) {
-      const { error } = await supabase
-        .from("advent_checkins")
-        .update({
-          kind: row.kind,
-          exercise_key: row.exercise_key,
-          level: row.level,
-          low_impact: row.low_impact,
-        })
-        .eq("year", ctx.year)
-        .eq("user_id", ctx.userId)
-        .eq("day", ctx.day);
-      if (error) throw error;
-      return res.json({ ok: true, switched: true, lit: [] });
-    }
+      .maybeSingle(),
+  ]);
+  if (existing.error) throw existing.error;
+  if (built.error) return res.status(400).json({ error: built.error });
+  const lit = existing.data ? [] : await ensureCheckin(ctx, "open", localDate);
+  const { data, error } = await supabase
+    .from("advent_checkin_items")
+    .upsert(
+      { year: ctx.year, user_id: ctx.userId, day: ctx.day, ...built.row },
+      { onConflict: "year,user_id,day,item_key" }
+    )
+    .select(ITEM_COLUMNS)
+    .single();
+  if (error) throw error;
+  return res.json({ ok: true, lit, item: data });
+}
 
-    const { error } = await supabase
-      .from("advent_checkins")
-      .upsert(row, { onConflict: "year,user_id,day", ignoreDuplicates: true });
-    if (error) throw error;
+// Body: { kind: open|rest, localDate }
+// Opening the gift sends `open` (rest days always save as `rest`); that clears the gate.
+// `open`/`rest` never overwrite an existing row. Old pages may still send exercise/own
+// (with exerciseKey/level): those become check-off items.
+router.put("/advent/:year/checkins/:day", async (req, res) => {
+  try {
+    const ctx = await loadWritableDoor(req, res);
+    if (!ctx) return;
+    const body = req.body || {};
+    const localDate = readLocalDate(body, ctx, res);
+    if (localDate === false) return;
 
-    let lit = [];
-    try {
-      lit = await lightNewSections(ctx.season);
-      if (lit.length) {
-        notifySections(ctx.year, lit).catch((err) =>
-          console.warn("Advent milestone notify failed:", err.message || err)
-        );
-      }
-    } catch (litErr) {
-      console.warn("Advent milestone check failed:", litErr.message || litErr);
+    if (body.kind === "exercise" || body.kind === "own") {
+      const itemKey = body.kind === "own" ? OWN_ITEM : body.exerciseKey;
+      return await markItem(ctx, itemKey, body.level, localDate, res);
     }
-    return res.json({ ok: true, lit });
+    const isRest = ctx.dayRow.kind === "rest";
+    const kind = isRest ? "rest" : body.kind;
+    if (!["open", "rest"].includes(kind) || (kind === "rest") !== isRest) {
+      return res.status(400).json({ error: "That check-in doesn't fit this door." });
+    }
+    return res.json({ ok: true, lit: await ensureCheckin(ctx, kind, localDate) });
   } catch (err) {
     console.error("PUT /api/advent/:year/checkins/:day error:", err);
     return res.status(500).json({ error: "Failed to clear the gate" });
+  }
+});
+
+// ── PUT /api/advent/:year/checkins/:day/items/:item ──────────────────────────
+// Checks off an exercise (key of any track's option today) or "own". Body: { level, localDate }
+router.put("/advent/:year/checkins/:day/items/:item", async (req, res) => {
+  try {
+    const ctx = await loadWritableDoor(req, res);
+    if (!ctx) return;
+    const body = req.body || {};
+    const localDate = readLocalDate(body, ctx, res);
+    if (localDate === false) return;
+    return await markItem(ctx, req.params.item, body.level, localDate, res);
+  } catch (err) {
+    console.error("PUT /api/advent/:year/checkins/:day/items/:item error:", err);
+    return res.status(500).json({ error: "Failed to check that off" });
+  }
+});
+
+// ── DELETE /api/advent/:year/checkins/:day/items/:item ───────────────────────
+// Unchecks one item. The gate stays opened.
+router.delete("/advent/:year/checkins/:day/items/:item", async (req, res) => {
+  try {
+    const ctx = await loadWritableDoor(req, res);
+    if (!ctx) return;
+    const { error } = await supabase
+      .from("advent_checkin_items")
+      .delete()
+      .eq("year", ctx.year)
+      .eq("user_id", ctx.userId)
+      .eq("day", ctx.day)
+      .eq("item_key", req.params.item);
+    if (error) throw error;
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error("DELETE /api/advent/:year/checkins/:day/items/:item error:", err);
+    return res.status(500).json({ error: "Failed to uncheck that" });
   }
 });
 

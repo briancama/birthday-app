@@ -43,8 +43,8 @@ const EQUIPMENT = {
 // Default gate headline per day kind; advent_days.title / subtitle override it (edited at /advent/admin).
 // A null title shows "Gate N".
 const DAY_COPY = {
-  kickoff: { title: "Kickoff", subtitle: "Day one. Pick one and get moving." },
-  regular: { title: null, subtitle: "Pick one and get moving." },
+  kickoff: { title: "Kickoff", subtitle: "Day one. Do one, or do them all." },
+  regular: { title: null, subtitle: "Do one, or do them all." },
   rest: { title: "Rest day", subtitle: "Take a breather. It still counts." },
   finale: { title: "Christmas Eve finale", subtitle: "24 of anything to finish the run." },
 };

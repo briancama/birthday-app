@@ -135,11 +135,33 @@ test("option card shows the level's amount, escaped copy and new-tab tutorial li
   const link = doc.querySelector(".advent-howto a");
   assert.equal(link.href, "https://www.nhs.uk/");
   assert.equal(link.target, "_blank");
-  assert.equal(doc.querySelector('[data-action="check-in"]').disabled, false);
+  assert.equal(doc.querySelector('[data-action="mark"]').disabled, false);
 
   const plain = card({ ...option, how_to: null, links: [] }, { level: 1, preview: true });
   assert.equal(plain.querySelector(".advent-howto"), null);
-  assert.equal(plain.querySelector('[data-action="check-in"]').disabled, true);
+  assert.equal(plain.querySelector('[data-action="mark"]').disabled, true);
+});
+
+test("checked-off cards are stamped with Undo, Save level when off-level, no buttons read-only", () => {
+  const option = { key: "k", name: "March", amounts: ["3 min", "5 min", "8 min"], links: [] };
+  const todo = card(option, { level: 1 });
+  assert.equal(todo.querySelector('[data-action="mark"]').textContent, "Did it");
+  assert.equal(todo.querySelector(".advent-option__stamp"), null);
+  assert.equal(todo.querySelector('[data-action="unmark"]'), null);
+
+  const done = card(option, { level: 1, mode: "done" });
+  assert.equal(done.querySelector(".advent-option__stamp").textContent, "Done");
+  assert.equal(done.querySelector('[data-action="mark"]'), null);
+  assert.equal(done.querySelector('[data-action="unmark"]').dataset.key, "k");
+
+  const update = card(option, { level: 2, mode: "update" });
+  assert.equal(update.querySelector('[data-action="mark"]').textContent, "Save level");
+  assert.ok(update.querySelector('[data-action="unmark"]'));
+
+  const closed = card(option, { level: 3, mode: "done", readOnly: true });
+  assert.ok(closed.querySelector(".advent-option__stamp"));
+  assert.equal(closed.querySelector(".advent-option__amount").textContent, "8 min");
+  assert.equal(closed.querySelector("button[data-action='mark'], button[data-action='unmark']"), null);
 });
 
 test("variations sit behind a Variations toggle and open on the card when shown", () => {

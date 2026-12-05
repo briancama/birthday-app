@@ -17,10 +17,12 @@ const UNWRAP_MS = 900;
 const PREVIEW_STATES = [
   ["wrapped", "Wrapped"],
   ["open", "Open"],
-  ["done", "Picked"],
+  ["done", "Checked off"],
   ["locked", "Too early"],
 ];
-const WRITE_ACTIONS = new Set(["check-in", "own", "rest"]);
+const WRITE_ACTIONS = new Set(["mark", "unmark", "rest"]);
+// Item key for "Did something else today" (matches OWN_ITEM in routes/api-advent.js)
+const OWN_ITEM = "own";
 
 function reducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -32,12 +34,14 @@ class AdventDayPage extends BrispacePage {
     this.year = document.body.dataset.adventYear;
     this.data = JSON.parse(document.getElementById("adventData").textContent);
     this.level = this.data.me?.level || 1;
-    // Which track's options are showing (view only; picking from any track counts)
+    // Which track's options are showing (view only; checking off from any track counts)
     this.track = this.defaultTrack();
     // Option keys whose Variations text is open (view only, never saved)
     this.openVariations = new Set();
     this.syncFromDone();
     this.busy = false;
+    // Check-off saves per item key: { want: item | null, sending } (see markItem)
+    this.itemSaves = new Map();
     this.opening = false;
     this.timers = [];
     this.revealNext = false;
@@ -83,29 +87,37 @@ class AdventDayPage extends BrispacePage {
         `/api/advent/${encodeURIComponent(this.year)}/day/${this.data.day.day}${query}`
       );
       if (!res.ok) throw new Error("Couldn't refresh this gate");
+      // Level and track stay where the player left them (syncFromDone is first load only)
       this.data = await res.json();
-      this.syncFromDone();
+      // Taps still saving win over the fetched data, so a refresh never undoes them
+      this.itemSaves.forEach((entry, key) => this.applyItem(key, entry.want));
     } catch (err) {
       console.warn("Advent refresh failed:", err.message);
     }
     this.render();
   }
 
-  // The level control starts from the saved pick so the picked card matches it
+  get doneItems() {
+    return this.me?.done?.items || [];
+  }
+
+  // First load: the level control starts from the latest checked-off exercise
   syncFromDone() {
-    const done = this.data.me?.done;
-    if (done?.kind !== "exercise") return;
-    this.level = done.level;
+    const last = this.doneItems.filter((i) => i.kind === "exercise").at(-1);
+    if (!last) return;
+    this.level = last.level;
     this.track = this.defaultTrack();
   }
 
-  // The track holding today's pick, else the preview / signed-up track, else the first one
+  // The track holding the first checked-off exercise, else the preview / signed-up track,
+  // else the first one
   defaultTrack() {
     const tracks = this.data.tracks || {};
-    const pick = this.data.me?.done?.exercise_key;
-    const picked = pick && Object.keys(tracks).find((t) => tracks[t].some((o) => o.key === pick));
+    const first = this.doneItems.find((i) => i.kind === "exercise")?.exercise_key;
+    const found =
+      first && Object.keys(tracks).find((t) => tracks[t].some((o) => o.key === first));
     return (
-      picked ||
+      found ||
       this.data.preview?.track ||
       this.data.me?.category ||
       Object.keys(this.data.labels.categories)[0]
@@ -206,19 +218,14 @@ class AdventDayPage extends BrispacePage {
     return `?preview=1${track ? `&track=${encodeURIComponent(track)}` : ""}`;
   }
 
-  // A stand-in check-in so the Cleared state can be styled on any day
+  // A stand-in check-in so the checked-off state can be styled on any day
   sampleDone() {
-    if (this.door.kind === "rest") return { kind: "rest" };
+    if (this.door.kind === "rest") return { kind: "rest", items: [] };
     const o = this.options[0];
-    if (!o) return { kind: "own" };
-    return {
-      kind: "exercise",
-      exercise_key: o.key,
-      level: this.level,
-      low_impact: false,
-      exercise_name: o.name,
-      amount: (o.amounts || [])[this.level - 1] || null,
-    };
+    const item = o
+      ? { item_key: o.key, kind: "exercise", exercise_key: o.key, level: this.level }
+      : { item_key: OWN_ITEM, kind: "own" };
+    return { kind: "open", items: [item] };
   }
 
   renderPreviewBar() {
@@ -267,8 +274,8 @@ class AdventDayPage extends BrispacePage {
       </section>`;
   }
 
-  // No send-off card: the stamp is the confirmation. Exercise/own keep the cards switchable;
-  // rest stamps the fireplace panel. Once the season closes only the pick is shown.
+  // No send-off card: the stamps are the confirmation. An opened gate shows the check-off list;
+  // rest stamps the fireplace panel. Once the season closes only what was checked off shows.
   renderDone(done) {
     const open = this.data.season.is_open;
     let main;
@@ -327,17 +334,25 @@ class AdventDayPage extends BrispacePage {
       </section>`;
   }
 
-  // done = the saved pick (or null): its card is stamped, the others offer a switch.
-  // closed (season over): just the pick, nothing to switch.
+  // done = the opened gate with its checked-off items: those cards are stamped, the rest offer
+  // "Did it". closed (season over): just the checked-off cards, no buttons.
   renderPicker(done = null, { closed = false } = {}) {
     const { labels } = this.data;
+    const items = done?.items || [];
+    const doneKeys = new Set(items.map((i) => i.item_key));
     const options = closed
       ? Object.values(this.data.tracks || {})
           .flat()
-          .filter((o) => done?.kind === "exercise" && o.key === done.exercise_key)
+          .filter((o, i, all) => doneKeys.has(o.key) && all.findIndex((x) => x.key === o.key) === i)
       : this.options;
-    // Track tabs: browse any track's options; the signed-up one is marked "yours"
+    // Track tabs: browse any track's options; notes mark the signed-up track and check-offs
     const trackKeys = Object.keys(this.data.tracks || {});
+    const trackNote = (key) => {
+      const count = this.data.tracks[key].filter((o) => doneKeys.has(o.key)).length;
+      const notes = [key === this.me?.category ? "active" : "", count ? `${count} done` : ""];
+      const text = notes.filter(Boolean).join(" · ");
+      return text ? `<small class="advent-stamp__note">${text}</small>` : "";
+    };
     const tracks =
       closed || trackKeys.length < 2
         ? ""
@@ -349,9 +364,7 @@ class AdventDayPage extends BrispacePage {
               (key) => `
             <label class="advent-stamp">
               <input type="radio" name="track" value="${escapeHtml(key)}" ${key === this.track ? "checked" : ""} />
-              <span>${escapeHtml(labels.categories[key]?.label || key)}${
-                key === this.me?.category ? '<small class="advent-stamp__note">active</small>' : ""
-              }</span>
+              <span>${escapeHtml(labels.categories[key]?.label || key)}${trackNote(key)}</span>
             </label>`
             )
             .join("")}
@@ -372,12 +385,15 @@ class AdventDayPage extends BrispacePage {
             )
             .join("")}
         </fieldset>`;
-    const cards = options.map((o) => this.renderOption(o, done)).join("");
+    const cards = options.map((o) => this.renderOption(o, items, closed)).join("");
     let own = "";
-    if (done?.kind === "own") {
-      own = `<p class="advent-own advent-own--picked"${this.stampAttr("own")}><span class="advent-pick-stamp">Doing my own thing</span></p>`;
+    if (doneKeys.has(OWN_ITEM)) {
+      const undo = closed
+        ? ""
+        : ` <button type="button" class="advent-link" data-action="unmark" data-key="${OWN_ITEM}">Undo</button>`;
+      own = `<p class="advent-own advent-own--picked"${this.stampAttr(OWN_ITEM)}><span class="advent-pick-stamp">Did my own thing</span>${undo}</p>`;
     } else if (!closed) {
-      own = `<button type="button" class="advent-link advent-own" data-action="own">Did something else today</button>`;
+      own = `<button type="button" class="advent-link advent-own" data-action="mark" data-key="${OWN_ITEM}">Did something else today</button>`;
     }
     return `
       ${tracks}
@@ -386,19 +402,16 @@ class AdventDayPage extends BrispacePage {
       ${own}`;
   }
 
-  renderOption(o, done) {
-    let mode = "pick";
-    // Opened with nothing picked yet: cards read as fresh picks
-    if (done && done.kind !== "open") {
-      mode = "switch";
-      if (done.kind === "exercise" && done.exercise_key === o.key) {
-        mode = this.level !== done.level ? "update" : "picked";
-      }
-    }
+  renderOption(o, items, closed) {
+    const item = items.find((i) => i.item_key === o.key);
+    let mode = "todo";
+    if (item) mode = closed || item.level === this.level ? "done" : "update";
     return optionCardHtml(o, {
-      level: this.level,
+      // Season over: each card shows the level it was done at
+      level: closed && item ? item.level : this.level,
       showVariations: this.openVariations.has(o.key),
       mode,
+      readOnly: closed,
       stampNow: o.key === this.stampKey,
     });
   }
@@ -424,8 +437,10 @@ class AdventDayPage extends BrispacePage {
 
   handleClick(e) {
     const btn = e.target.closest("[data-action]");
-    if (!btn || this.busy) return;
+    if (!btn) return;
     const action = btn.dataset.action;
+    // Check-offs save in the background, so only the gate-level actions wait on `busy`
+    if (this.busy && action !== "mark" && action !== "unmark" && action !== "variations") return;
     if (this.data.preview && WRITE_ACTIONS.has(action)) {
       this.showErrorToast("Preview only: check-ins are off.");
       return;
@@ -437,14 +452,16 @@ class AdventDayPage extends BrispacePage {
       if (this.openVariations.has(key)) this.openVariations.delete(key);
       else this.openVariations.add(key);
       this.render();
-    } else if (action === "check-in") {
-      this.checkIn(btn, {
-        kind: "exercise",
-        exerciseKey: btn.dataset.key,
-        level: this.level,
-      });
-    } else if (action === "own") {
-      this.checkIn(btn, { kind: "own" });
+    } else if (action === "mark") {
+      const key = btn.dataset.key;
+      this.markItem(
+        key,
+        key === OWN_ITEM
+          ? { item_key: OWN_ITEM, kind: "own" }
+          : { item_key: key, kind: "exercise", exercise_key: key, level: this.level }
+      );
+    } else if (action === "unmark") {
+      this.markItem(btn.dataset.key, null);
     } else if (action === "rest") {
       this.checkIn(btn, { kind: "rest" });
     }
@@ -513,13 +530,71 @@ class AdventDayPage extends BrispacePage {
       if (result.lit?.length) {
         this.showSuccessToast("Gate cleared. The crew just pulled further ahead of the Yeti!");
       }
-      this.stampKey = body.kind === "exercise" ? body.exerciseKey : body.kind;
+      this.stampKey = body.kind;
       await this.refresh();
     } catch (err) {
       btn.disabled = false;
       this.showErrorToast(err.message);
     } finally {
       this.busy = false;
+    }
+  }
+
+  // Puts an item into (or, with null, takes it out of) the local check-off list. Marking on an
+  // unopened gate opens it locally too, the same as the server does.
+  applyItem(key, item) {
+    const me = this.data.me;
+    if (!me) return;
+    if (!me.done) {
+      if (!item) return;
+      me.done = { kind: "open", is_backfill: this.door.date < localToday(), items: [] };
+      if (!me.opened_days?.includes(this.door.day)) me.opened_days?.push(this.door.day);
+    }
+    const items = me.done.items.filter((i) => i.item_key !== key);
+    if (item) {
+      const prev = me.done.items.find((i) => i.item_key === key);
+      items.push(prev ? { ...prev, ...item } : item);
+    }
+    me.done.items = items;
+  }
+
+  // Optimistic check-off: the card flips (and stamps) right away, then saves in the background.
+  // Each item key has its own queue: taps on different cards all save in parallel, and repeated
+  // taps on one card only send the latest state once the earlier request is done.
+  // A failed save puts the server's state back and says so.
+  markItem(key, item) {
+    this.applyItem(key, item);
+    this.stampKey = item ? key : null;
+    this.render();
+    let entry = this.itemSaves.get(key);
+    if (!entry) this.itemSaves.set(key, (entry = { want: item, sending: false }));
+    entry.want = item;
+    if (!entry.sending) this.flushItem(key, entry);
+  }
+
+  async flushItem(key, entry) {
+    entry.sending = true;
+    try {
+      let sent;
+      do {
+        sent = entry.want;
+        const result = await adventRequest(
+          this.year,
+          sent ? "PUT" : "DELETE",
+          `/checkins/${this.door.day}/items/${encodeURIComponent(key)}`,
+          sent ? { level: sent.level, localDate: localToday() } : undefined
+        );
+        if (result.lit?.length) {
+          this.showSuccessToast("Gate cleared. The crew just pulled further ahead of the Yeti!");
+        }
+        // Quietly keep the server's copy (no re-render, so the stamp doesn't replay)
+        if (sent && result.item && entry.want === sent) this.applyItem(key, result.item);
+      } while (entry.want !== sent);
+      this.itemSaves.delete(key);
+    } catch (err) {
+      this.itemSaves.delete(key);
+      this.showErrorToast(`${err.message} That one wasn't saved.`);
+      await this.refresh();
     }
   }
 }
