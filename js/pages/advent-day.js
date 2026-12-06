@@ -38,6 +38,8 @@ class AdventDayPage extends BrispacePage {
     this.track = this.defaultTrack();
     // Option keys whose Variations text is open (view only, never saved)
     this.openVariations = new Set();
+    // Option keys whose How to is expanded, so re-renders don't collapse it
+    this.openHowTo = new Set();
     this.syncFromDone();
     this.busy = false;
     // Check-off saves per item key: { want: item | null, sending } (see markItem)
@@ -61,10 +63,18 @@ class AdventDayPage extends BrispacePage {
     this.body = document.getElementById("adventDayBody");
     this.onBodyClick = (e) => this.handleClick(e);
     this.onBodyChange = (e) => this.handleChange(e);
+    this.onBodyToggle = (e) => {
+      if (!e.target.matches?.(".advent-howto")) return;
+      const key = e.target.closest(".advent-option")?.dataset.key;
+      if (!key) return;
+      if (e.target.open) this.openHowTo.add(key);
+      else this.openHowTo.delete(key);
+    };
     this.previewBar?.addEventListener("click", this.onPreviewClick);
     this.gift.addEventListener("click", this.onGiftClick);
     this.body.addEventListener("click", this.onBodyClick);
     this.body.addEventListener("change", this.onBodyChange);
+    this.body.addEventListener("toggle", this.onBodyToggle, true);
   }
 
   async onReady() {
@@ -74,6 +84,7 @@ class AdventDayPage extends BrispacePage {
       this.gift.removeEventListener("click", this.onGiftClick);
       this.body.removeEventListener("click", this.onBodyClick);
       this.body.removeEventListener("change", this.onBodyChange);
+      this.body.removeEventListener("toggle", this.onBodyToggle, true);
       this.timers.forEach(clearTimeout);
       stopStaleWatch();
     });
@@ -410,6 +421,7 @@ class AdventDayPage extends BrispacePage {
       // Season over: each card shows the level it was done at
       level: closed && item ? item.level : this.level,
       showVariations: this.openVariations.has(o.key),
+      showHowTo: this.openHowTo.has(o.key),
       mode,
       readOnly: closed,
       stampNow: o.key === this.stampKey,

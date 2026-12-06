@@ -5,7 +5,8 @@ import { escapeHtml } from "./advent-shared.js";
 // low_impact holds the "Variations" copy (easier/harder ways to do it); the column name is historical.
 // mode: "todo" (not checked off) | "done" (checked off, stamped) | "update" (checked off at
 // another level than the one showing). readOnly drops the buttons (season over).
-// showVariations opens the variations text on the card. stampNow plays the stamp-down animation.
+// showVariations opens the variations text on the card; showHowTo keeps How to open across
+// re-renders. stampNow plays the stamp-down animation.
 const ACTION_LABELS = { todo: "Did it", update: "Save level" };
 
 function optionCardHtml(
@@ -13,6 +14,7 @@ function optionCardHtml(
   {
     level = 1,
     showVariations = false,
+    showHowTo = false,
     preview = false,
     mode = "todo",
     readOnly = false,
@@ -29,12 +31,12 @@ function optionCardHtml(
         `<li><a class="advent-link" href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label || link.url)}</a></li>`
     )
     .join("");
+  // Variations copy lives only behind its own toggle, never inside How to
   const howTo =
-    o.how_to || o.low_impact || links
-      ? `<details class="advent-howto"${preview ? " open" : ""}>
+    o.how_to || links
+      ? `<details class="advent-howto"${preview || showHowTo ? " open" : ""}>
           <summary>How to</summary>
           ${o.how_to ? `<p>${escapeHtml(o.how_to)}</p>` : ""}
-          ${o.low_impact ? `<p><strong>Variations:</strong> ${escapeHtml(o.low_impact)}</p>` : ""}
           ${links ? `<ul class="advent-howto__links">${links}</ul>` : ""}
         </details>`
       : "";
@@ -66,9 +68,9 @@ function optionCardHtml(
       <h2 class="advent-option__name">${escapeHtml(o.name || "")}</h2>
       <p class="advent-option__amount">${escapeHtml((o.amounts || [])[level - 1] || "")}</p>
       ${o.detail ? `<p class="advent-option__detail">${escapeHtml(o.detail)}</p>` : ""}
-      ${showVariations && o.low_impact ? `<p class="advent-option__low">${escapeHtml(o.low_impact)}</p>` : ""}
       ${chips}
       ${howTo}
+      ${showVariations && o.low_impact ? `<p class="advent-option__low">${escapeHtml(o.low_impact)}</p>` : ""}
       <div class="advent-option__actions">
         ${variationsToggle}
         ${action}
