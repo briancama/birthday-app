@@ -1350,6 +1350,26 @@ app.get(
     return apiAdventRouter.buildDayPayload(season, dayRow, userId, preview, participant);
   })
 );
+// Rest-day guided meditation: standalone snow scene (no site shell), Exit goes back to the gate
+app.get(
+  "/advent/day/:day/meditate",
+  renderAdvent("advent-meditate", async (season, userId, req, res) => {
+    const day = apiAdventRouter.parseDay(req.params.day);
+    const [dayRow, preview, participant] = await Promise.all([
+      day ? apiAdventRouter.getDay(season.year, day) : null,
+      apiAdventRouter.readPreview(req, userId),
+      apiAdventRouter.getParticipant(season.year, userId),
+    ]);
+    const payload =
+      dayRow &&
+      (await apiAdventRouter.buildMeditationPayload(season, dayRow, userId, preview, participant));
+    if (!payload) {
+      res.redirect(dayRow ? `/advent/day/${day}` : "/advent");
+      return null;
+    }
+    return payload;
+  })
+);
 // Content dashboard: admins only; everyone else lands on the calendar
 app.get(
   "/advent/admin",

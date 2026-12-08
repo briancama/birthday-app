@@ -49,6 +49,32 @@ const DAY_COPY = {
   finale: { title: "Christmas Eve finale", subtitle: "24 of anything to finish the run." },
 };
 
+// Rest-day guided meditations, keyed by gate number (rest days come from KINDS in
+// scripts/generate-advent-schedule.js). Audio lives in audio/advent/. Players whose playhead
+// reaches MEDITATION_FINISH_SHARE of it get advent_checkins.meditation_finished_at.
+const MEDITATIONS = {
+  8: {
+    title: "Snowfall",
+    blurb: "A slow, guided few minutes to settle in and let the week drift down like snow.",
+    src: "/audio/advent/guided-meditation.mp3",
+    minutes: 5,
+  },
+  16: {
+    title: "Fireside",
+    blurb: "A slow, guided few minutes to warm up, unwind and check in with yourself.",
+    src: "/audio/advent/guided-meditation-2.mp3",
+    minutes: 5,
+  },
+};
+const MEDITATION_STEPS = [
+  "Find a quiet spot where you can sit or lie down for a few minutes.",
+  "Headphones help, but aren't required. Keep the volume low and soft.",
+  "Silence your notifications so nothing pulls you out early.",
+  "Press play, get comfortable, and close your eyes when you're ready.",
+  "If your mind wanders, that's normal. Notice it, then come back to the voice.",
+];
+const MEDITATION_FINISH_SHARE = 0.8;
+
 // Group-goal checkpoints, in order (each lights a section of the slope); names are used in notifications
 const SECTIONS = [
   { name: "the first checkpoint", days: [1, 6] },
@@ -171,6 +197,9 @@ module.exports = {
   LEVELS,
   EQUIPMENT,
   DAY_COPY,
+  MEDITATIONS,
+  MEDITATION_STEPS,
+  MEDITATION_FINISH_SHARE,
   SECTIONS,
   GATES,
   SCENERY,

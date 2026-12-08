@@ -278,20 +278,29 @@ class AdventDayPage extends BrispacePage {
   }
 
   renderUnwrap() {
+    const message = this.door.meditation
+      ? "We're taking it slow today. A short guided meditation is waiting inside."
+      : this.door.kind === "rest"
+        ? "We're taking it slow today. Your gift is waiting."
+        : "Today's gift is waiting.";
     return `
       <section class="advent-panel advent-unwrap">
-        <p>Today's gift is waiting.</p>
+        <p>${message}</p>
         <button type="button" class="advent-button" data-action="unwrap">Open it</button>
       </section>`;
   }
 
   // No send-off card: the stamps are the confirmation. An opened gate shows the check-off list;
-  // rest stamps the fireplace panel. Once the season closes only what was checked off shows.
+  // rest shows the meditation card (or stamps the fireplace panel if the day has none). Once the
+  // season closes only what was checked off shows.
   renderDone(done) {
     const open = this.data.season.is_open;
     let main;
     if (done.kind === "rest") {
-      main = `
+      // The meditation card replaces the fireplace panel on rest days that have one
+      main =
+        this.renderMeditation() ||
+        `
         <section class="advent-panel advent-panel--rest advent-panel--done"${this.stampAttr("rest")}>
           <p class="advent-pick-stamp">Warmed by the fire</p>
           <p>No exercise today. You checked in, and that clears the gate.</p>
@@ -319,6 +328,30 @@ class AdventDayPage extends BrispacePage {
       <section class="advent-panel advent-panel--rest">
         <p>No exercise today. Check in to warm up by the fire, and it counts as clearing the gate.</p>
         <button type="button" class="advent-button" data-action="rest">Warm up by the fire</button>
+      </section>
+      ${this.renderMeditation()}`;
+  }
+
+  // ── Rest-day meditation ────────────────────────────────────────────────────
+
+  // A card that leads to the full-screen scene (/advent/day/:n/meditate), which has the
+  // instructions and the player
+  renderMeditation() {
+    const m = this.door.meditation;
+    if (!m) return "";
+    const href = `/advent/day/${this.door.day}/meditate${this.data.preview ? "?preview=1" : ""}`;
+    const finished = this.me?.done?.meditation_finished_at
+      ? `<span class="advent-pick-stamp">Meditated</span>`
+      : "";
+    return `
+      <section class="advent-panel advent-meditation" aria-labelledby="adventMeditationTitle">
+        <p class="advent-meditation__kicker">Guided meditation &middot; about ${Number(m.minutes)} min</p>
+        <h2 id="adventMeditationTitle">${escapeHtml(m.title)}</h2>
+        <p>${escapeHtml(m.blurb)}</p>
+        <div class="advent-panel__actions">
+          <a class="advent-button" href="${href}">${finished ? "Listen again" : "Begin"}</a>
+          ${finished}
+        </div>
       </section>`;
   }
 

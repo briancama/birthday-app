@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en" class="advent-meditate-root">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <% const m = advent.day.meditation; %>
+    <% const back = `/advent/day/${advent.day.day}${advent.preview ? '?preview=1' : ''}`; %>
+    <title><%= m.title %> · <%= eventName %> <%= year %></title>
+    <% if (typeof adventDevToday !== 'undefined' && adventDevToday) { %>
+    <meta name="advent-dev-today" content="<%= adventDevToday %>" />
+    <% } %>
+    <meta name="theme-color" content="#0a1033" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/advent/brand/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/images/advent/brand/favicon-16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/advent/brand/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/css/components/advent-meditate.css" />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/advent/satisfy-400.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/advent/ibm-plex-sans.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/advent/roboto-mono.woff2" crossorigin />
+    <link rel="modulepreload" href="/js/pages/advent-meditate.js" />
+    <link rel="modulepreload" href="/js/components/advent-snow-scene.js" />
+  </head>
+  <body class="advent-meditate" data-advent-year="<%= year %>" data-state="intro">
+    <div class="meditate-scene" aria-hidden="true">
+      <canvas id="meditateScene"></canvas>
+    </div>
+
+    <a class="meditate-exit" href="<%= back %>">&lsaquo; Exit</a>
+
+    <main class="meditate-stage">
+      <section class="meditate-intro" id="meditateIntro" aria-labelledby="meditateTitle">
+        <p class="meditate-kicker">
+          December <%= advent.day.day %> &middot; Guided meditation &middot; about <%= m.minutes %> min
+        </p>
+        <h1 class="meditate-title" id="meditateTitle"><%= m.title %></h1>
+        <ol class="meditate-steps">
+          <% m.steps.forEach((step) => { %>
+          <li><%= step %></li>
+          <% }) %>
+        </ol>
+        <button type="button" class="meditate-button" id="meditateBegin">Begin</button>
+        <p class="meditate-note" id="meditateNote" role="status">
+          <%= advent.preview ? 'Admin preview: nothing is saved.' : '' %>
+        </p>
+      </section>
+
+      <section class="meditate-end" id="meditateEnd" aria-labelledby="meditateEndTitle" hidden>
+        <h2 class="meditate-title" id="meditateEndTitle">That's all</h2>
+        <p>Take your time coming back.</p>
+        <p class="meditate-stamp" id="meditateStamp" hidden>Meditated</p>
+        <p class="meditate-note" id="meditateEndNote" role="status"></p>
+        <div class="meditate-actions">
+          <a class="meditate-button" href="<%= back %>">Back to the gate</a>
+          <button type="button" class="meditate-link" id="meditateAgain">Listen again</button>
+        </div>
+      </section>
+    </main>
+
+    <div class="meditate-controls" id="meditateControls" hidden>
+      <button type="button" class="meditate-toggle" id="meditateToggle" aria-label="Pause">Pause</button>
+      <input
+        type="range"
+        class="meditate-seek"
+        id="meditateSeek"
+        min="0"
+        max="1000"
+        step="1"
+        value="0"
+        aria-label="Position in the meditation"
+      />
+      <span class="meditate-time" id="meditateTime">0:00</span>
+    </div>
+
+    <script type="application/json" id="adventData"><%- adventJson %></script>
+    <script type="module">
+      import { AdventMeditatePage } from "/js/pages/advent-meditate.js";
+
+      const page = new AdventMeditatePage();
+      page.init();
+      window.addEventListener("pagehide", (e) => {
+        if (!e.persisted) page.cleanup();
+      });
+    </script>
+  </body>
+</html>

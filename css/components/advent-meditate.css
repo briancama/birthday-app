@@ -1,0 +1,384 @@
+/* Yeti, Set, Go: rest-day guided meditation. Standalone page (no site shell): a pixel snow scene
+   (js/components/advent-snow-scene.js) fills the screen, with the instructions written over the
+   night sky. body[data-state] = intro | playing | paused | ended; [data-idle] fades the chrome. */
+
+@font-face {
+  font-family: "Satisfy";
+  src: url("/fonts/advent/satisfy-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/fonts/advent/ibm-plex-sans.woff2") format("woff2");
+  font-weight: 100 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Roboto Mono";
+  src: url("/fonts/advent/roboto-mono.woff2") format("woff2");
+  font-weight: 100 700;
+  font-display: swap;
+}
+
+.advent-meditate {
+  --meditate-ink: #0a1033;
+  --meditate-text: #eef1ff;
+  --meditate-soft: #b9c2ec;
+  --meditate-accent: #ffcc4d;
+  --meditate-green: #6bb713;
+  --meditate-green-light: #99d633;
+  --meditate-red: #ff6b5e;
+  --meditate-shadow: 0 2px 0 rgba(10, 16, 51, 0.85);
+  --meditate-step-stagger: 0.7s;
+  --meditate-fade: 0.8s;
+  --meditate-idle-opacity: 0.12;
+  --meditate-width: 34rem;
+  /* Card behind the copy so it reads over the mountains and snow */
+  --meditate-card: rgba(10, 16, 51, 0.62);
+
+  margin: 0;
+  min-height: 100svh;
+  overflow-x: hidden;
+  background: var(--meditate-ink);
+  color: var(--meditate-text);
+  font: 400 16px/1.5 "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+}
+
+.advent-meditate *,
+.advent-meditate *::before,
+.advent-meditate *::after {
+  box-sizing: border-box;
+}
+
+/* ── Scene ─────────────────────────────────────────────────────────────── */
+
+.meditate-scene {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* Bottom-anchored so the whole-number scale's overhang clips off the top/right */
+.meditate-scene canvas {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: block;
+  image-rendering: pixelated;
+  animation: meditate-fade-in 1.6s ease-out both;
+}
+
+/* ── Chrome ───────────────────────────────────────────────────────────── */
+
+.meditate-exit {
+  position: fixed;
+  top: max(1rem, env(safe-area-inset-top));
+  left: max(1rem, env(safe-area-inset-left));
+  z-index: 2;
+  padding: 0.4rem 0.7rem;
+  border: 2px solid rgba(238, 241, 255, 0.5);
+  background: rgba(10, 16, 51, 0.45);
+  color: var(--meditate-text);
+  font: 600 13px "Roboto Mono", Menlo, monospace;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition: opacity var(--meditate-fade) ease;
+}
+
+.meditate-exit:hover {
+  border-color: var(--meditate-text);
+}
+
+.meditate-exit:focus-visible,
+.meditate-button:focus-visible,
+.meditate-link:focus-visible,
+.meditate-toggle:focus-visible,
+.meditate-seek:focus-visible {
+  outline: 2px dashed var(--meditate-accent);
+  outline-offset: 3px;
+}
+
+.advent-meditate[data-idle] :is(.meditate-exit, .meditate-controls) {
+  opacity: var(--meditate-idle-opacity);
+}
+
+/* ── Copy over the sky ────────────────────────────────────────────────── */
+
+.meditate-stage {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  min-height: 100svh;
+  padding: max(4.5rem, env(safe-area-inset-top)) 1rem 6rem;
+  place-items: start center;
+}
+
+.meditate-intro,
+.meditate-end {
+  width: min(100%, var(--meditate-width));
+  padding: 1.5rem 1.25rem 1.25rem;
+  border: 2px solid rgba(238, 241, 255, 0.35);
+  background: var(--meditate-card);
+  box-shadow: 0 0 0 4px rgba(10, 16, 51, 0.35);
+  text-align: center;
+  text-shadow: var(--meditate-shadow);
+  backdrop-filter: blur(2px);
+  animation: meditate-rise var(--meditate-fade) ease-out both;
+}
+
+.meditate-intro[hidden],
+.meditate-end[hidden] {
+  display: none;
+}
+
+.meditate-end {
+  margin-top: 8svh;
+}
+
+.meditate-kicker {
+  margin: 0 0 0.25rem;
+  color: var(--meditate-soft);
+  font: 600 11px "Roboto Mono", Menlo, monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.meditate-title {
+  margin: 0 0 1rem;
+  color: var(--meditate-text);
+  font: 400 clamp(44px, 12vw, 72px) / 1.05 "Satisfy", "Brush Script MT", cursive;
+  rotate: -3deg;
+}
+
+.meditate-steps {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0 0 1.75rem;
+  padding: 0;
+  list-style: none;
+  counter-reset: meditate-step;
+}
+
+.meditate-steps li {
+  counter-increment: meditate-step;
+  animation: meditate-rise var(--meditate-fade) ease-out both;
+}
+
+.meditate-steps li::before {
+  content: counter(meditate-step) ".";
+  margin-right: 0.5rem;
+  color: var(--meditate-accent);
+  font: 700 14px "Roboto Mono", Menlo, monospace;
+}
+
+/* One line at a time, then the button */
+.meditate-steps li:nth-child(1) { animation-delay: calc(var(--meditate-step-stagger) * 1); }
+.meditate-steps li:nth-child(2) { animation-delay: calc(var(--meditate-step-stagger) * 2); }
+.meditate-steps li:nth-child(3) { animation-delay: calc(var(--meditate-step-stagger) * 3); }
+.meditate-steps li:nth-child(4) { animation-delay: calc(var(--meditate-step-stagger) * 4); }
+.meditate-steps li:nth-child(5) { animation-delay: calc(var(--meditate-step-stagger) * 5); }
+.meditate-steps li:nth-child(n + 6) { animation-delay: calc(var(--meditate-step-stagger) * 6); }
+
+.meditate-intro > .meditate-button {
+  animation: meditate-rise var(--meditate-fade) ease-out both;
+  animation-delay: calc(var(--meditate-step-stagger) * 6.5);
+}
+
+.meditate-note {
+  min-height: 1.5em;
+  margin: 1rem 0 0;
+  color: var(--meditate-soft);
+  font: 400 13px "Roboto Mono", Menlo, monospace;
+}
+
+.meditate-end p {
+  margin: 0 0 1rem;
+}
+
+.meditate-stamp {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border: 3px double var(--meditate-red);
+  background: rgba(10, 16, 51, 0.55);
+  color: var(--meditate-red);
+  font: 700 13px "Roboto Mono", Menlo, monospace;
+  letter-spacing: 0.12em;
+  text-shadow: none;
+  text-transform: uppercase;
+  rotate: -3deg;
+}
+
+.meditate-stamp[hidden] {
+  display: none;
+}
+
+.meditate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0.5rem;
+}
+
+/* Notched pixel button, the calendar's green */
+.meditate-button {
+  display: inline-block;
+  padding: 0.75rem 1.5rem;
+  border: 0;
+  background: var(--meditate-green);
+  box-shadow:
+    inset 0 -3px 0 rgba(0, 0, 0, 0.25),
+    0 4px 0 var(--meditate-ink);
+  clip-path: polygon(
+    0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px,
+    100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%,
+    4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px)
+  );
+  color: var(--meditate-ink);
+  font: 700 16px "Roboto Mono", Menlo, monospace;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-shadow: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.meditate-button:hover:not(:disabled) {
+  background: var(--meditate-green-light);
+}
+
+.meditate-button:active:not(:disabled) {
+  translate: 0 2px;
+}
+
+.meditate-button:disabled {
+  background: var(--meditate-soft);
+  cursor: default;
+  opacity: 0.6;
+}
+
+.meditate-link {
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  color: var(--meditate-text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* ── Player ───────────────────────────────────────────────────────────── */
+
+.meditate-controls {
+  position: fixed;
+  right: 0;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: 0;
+  z-index: 2;
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  width: min(calc(100% - 2rem), var(--meditate-width));
+  margin: 0 auto;
+  padding: 0.6rem 0.75rem;
+  border: 2px solid rgba(10, 16, 51, 0.8);
+  background: rgba(10, 16, 51, 0.6);
+  transition: opacity var(--meditate-fade) ease;
+}
+
+.meditate-controls[hidden] {
+  display: none;
+}
+
+.meditate-toggle {
+  flex: none;
+  min-width: 4rem;
+  padding: 0.4rem 0.6rem;
+  border: 2px solid var(--meditate-text);
+  background: transparent;
+  color: var(--meditate-text);
+  font: 600 12px "Roboto Mono", Menlo, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.meditate-toggle:hover {
+  background: rgba(238, 241, 255, 0.15);
+}
+
+.meditate-seek {
+  --meditate-seek-fill: 0%;
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  height: 8px;
+  margin: 0;
+  border: 2px solid var(--meditate-text);
+  background: linear-gradient(
+    90deg,
+    var(--meditate-text) 0 var(--meditate-seek-fill),
+    transparent var(--meditate-seek-fill)
+  );
+  appearance: none;
+  cursor: pointer;
+}
+
+.meditate-seek:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.meditate-seek::-webkit-slider-thumb {
+  width: 10px;
+  height: 18px;
+  border: 2px solid var(--meditate-ink);
+  border-radius: 0;
+  background: var(--meditate-text);
+  appearance: none;
+}
+
+.meditate-seek::-moz-range-thumb {
+  width: 6px;
+  height: 14px;
+  border: 2px solid var(--meditate-ink);
+  border-radius: 0;
+  background: var(--meditate-text);
+}
+
+.meditate-time {
+  flex: none;
+  color: var(--meditate-soft);
+  font: 500 12px "Roboto Mono", Menlo, monospace;
+  white-space: nowrap;
+}
+
+@keyframes meditate-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes meditate-rise {
+  from {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meditate-scene canvas,
+  .meditate-intro,
+  .meditate-steps li,
+  .meditate-intro > .meditate-button,
+  .meditate-end {
+    animation: none;
+  }
+}

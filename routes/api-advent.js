@@ -8,6 +8,9 @@ const {
   CATEGORIES,
   LEVELS,
   DAY_COPY,
+  MEDITATIONS,
+  MEDITATION_STEPS,
+  MEDITATION_FINISH_SHARE,
   SECTIONS,
   GATES,
   SCENERY,
@@ -211,6 +214,26 @@ async function getMyItems(year, userId, day) {
   return data || [];
 }
 
+// Rest days with a guided meditation: the day's recording plus the shared how-to steps
+function meditationFor(dayRow) {
+  const m = dayRow.kind === "rest" ? MEDITATIONS[dayRow.day] : null;
+  return m ? { ...m, steps: MEDITATION_STEPS, finish_share: MEDITATION_FINISH_SHARE } : null;
+}
+
+// When the player finished this gate's meditation (null if not yet). Only read on meditation
+// days, so the rest of the calendar doesn't depend on the column.
+async function getMeditationFinished(year, userId, day) {
+  const { data, error } = await supabase
+    .from("advent_checkins")
+    .select("meditation_finished_at")
+    .eq("year", year)
+    .eq("user_id", userId)
+    .eq("day", day)
+    .maybeSingle();
+  if (error) throw error;
+  return (data && data.meditation_finished_at) || null;
+}
+
 function targetFor(season, participants) {
   return Math.max(1, Math.ceil(Number(season.target_pct) * participants * DOORS));
 }
@@ -402,7 +425,7 @@ async function buildDayPayload(season, dayRow, userId, preview = null, participa
   const track = preview
     ? preview.track || (participant && participant.category) || Object.keys(CATEGORIES)[0]
     : participant && participant.category;
-  const [checkins, items, presence, days, tracks] = await Promise.all([
+  const [checkins, items, presence, days, tracks, meditationFinishedAt] = await Promise.all([
     userId ? getMyCheckins(year, userId) : Promise.resolve([]),
     userId ? getMyItems(year, userId, dayRow.day) : Promise.resolve([]),
     unlocked ? getPresence(season, dayRow.day) : Promise.resolve({}),
@@ -410,15 +433,31 @@ async function buildDayPayload(season, dayRow, userId, preview = null, participa
     track && unlocked && dayRow.kind !== "rest"
       ? getTrackOptions(year, dayRow.day)
       : Promise.resolve({}),
+    userId && meditationFor(dayRow)
+      ? getMeditationFinished(year, userId, dayRow.day)
+      : Promise.resolve(null),
   ]);
   const options = tracks[track] || [];
   const mine = checkins.find((c) => c.day === dayRow.day) || null;
   // done = the opened gate plus everything checked off on it (from any track)
-  const done = mine ? { kind: mine.kind, is_backfill: mine.is_backfill, items } : null;
+  const done = mine
+    ? {
+        kind: mine.kind,
+        is_backfill: mine.is_backfill,
+        items,
+        meditation_finished_at: meditationFinishedAt,
+      }
+    : null;
   return {
     season: describeSeason(season),
     server_today: pacificToday(),
-    day: { day: dayRow.day, kind: dayRow.kind, date, ...resolveDayCopy(dayRow) },
+    day: {
+      day: dayRow.day,
+      kind: dayRow.kind,
+      date,
+      ...resolveDayCopy(dayRow),
+      meditation: meditationFor(dayRow),
+    },
     days: days.map((d) => ({ ...d, date: doorDate(season, d.day) })),
     labels: labels(),
     signed_in: !!userId,
@@ -434,6 +473,22 @@ async function buildDayPayload(season, dayRow, userId, preview = null, participa
     tracks,
     presence: presence[dayRow.day] || [],
     preview: preview ? { track } : null,
+  };
+}
+
+// Full-screen meditation scene (/advent/day/:day/meditate). null = not available to this
+// visitor (not a meditation day, not signed in / joined, or the gate isn't open yet); the page
+// sends them back to the gate. Admin previews always get it and never save.
+async function buildMeditationPayload(season, dayRow, userId, preview, participant) {
+  const meditation = meditationFor(dayRow);
+  const date = doorDate(season, dayRow.day);
+  if (!meditation) return null;
+  if (!preview && (!userId || !participant || date > latestPossibleToday())) return null;
+  return {
+    season: describeSeason(season),
+    day: { day: dayRow.day, date, ...resolveDayCopy(dayRow), meditation },
+    finished_at: preview ? null : await getMeditationFinished(season.year, userId, dayRow.day),
+    preview: !!preview,
   };
 }
 
@@ -798,6 +853,38 @@ router.put("/advent/:year/checkins/:day", async (req, res) => {
   } catch (err) {
     console.error("PUT /api/advent/:year/checkins/:day error:", err);
     return res.status(500).json({ error: "Failed to clear the gate" });
+  }
+});
+
+// ── PUT /api/advent/:year/checkins/:day/meditation ───────────────────────────
+// Rest days: the player reached most of the gate's guided meditation. Opens the gate first if
+// needed; the first finish time sticks. Body: { localDate }
+router.put("/advent/:year/checkins/:day/meditation", async (req, res) => {
+  try {
+    const ctx = await loadWritableDoor(req, res);
+    if (!ctx) return;
+    if (!meditationFor(ctx.dayRow)) {
+      return res.status(400).json({ error: "This gate doesn't have a meditation." });
+    }
+    const localDate = readLocalDate(req.body || {}, ctx, res);
+    if (localDate === false) return;
+    const lit = await ensureCheckin(ctx, "rest", localDate);
+    const { data, error } = await supabase
+      .from("advent_checkins")
+      .update({ meditation_finished_at: new Date().toISOString() })
+      .eq("year", ctx.year)
+      .eq("user_id", ctx.userId)
+      .eq("day", ctx.day)
+      .is("meditation_finished_at", null)
+      .select("meditation_finished_at");
+    if (error) throw error;
+    const finishedAt =
+      (data && data[0] && data[0].meditation_finished_at) ||
+      (await getMeditationFinished(ctx.year, ctx.userId, ctx.day));
+    return res.json({ ok: true, lit, meditation_finished_at: finishedAt });
+  } catch (err) {
+    console.error("PUT /api/advent/:year/checkins/:day/meditation error:", err);
+    return res.status(500).json({ error: "Failed to save your meditation" });
   }
 });
 
@@ -1261,6 +1348,7 @@ module.exports.getParticipant = getParticipant;
 module.exports.parseDay = parseDay;
 module.exports.buildScenePayload = buildScenePayload;
 module.exports.buildDayPayload = buildDayPayload;
+module.exports.buildMeditationPayload = buildMeditationPayload;
 module.exports.readPreview = readPreview;
 module.exports.buildJoinPayload = buildJoinPayload;
 module.exports.buildAdminPayload = buildAdminPayload;
