@@ -60,9 +60,9 @@ const MEDITATIONS = {
     minutes: 5,
   },
   16: {
-    title: "Fireside",
-    blurb: "A slow, guided few minutes to warm up, unwind and check in with yourself.",
-    src: "/audio/advent/guided-meditation-2.mp3",
+    title: "Snowfall, again",
+    blurb: "Day 8's guided few minutes, back for one more round. Settle in and let the week drift down.",
+    src: "/audio/advent/guided-meditation.mp3",
     minutes: 5,
   },
 };
