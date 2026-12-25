@@ -1,4 +1,5 @@
 import { localToday as deviceToday, escapeHtml, onStaleReturn } from "./walktober-lists.js";
+import { EventBus } from "../events/event-bus.js";
 
 // Dev-only: the server's ADVENT_DEV_TODAY arrives as a meta tag and pins "today"
 const DEV_TODAY = document.querySelector('meta[name="advent-dev-today"]')?.content || null;
@@ -46,6 +47,18 @@ async function adventRequest(year, method, path, body) {
   return payload;
 }
 
+// Newly earned achievements come back on write responses as `achievements: [{ key, name, points }]`;
+// BasePage turns each event into a toast (and the wallet listens too).
+function emitAchievements(list) {
+  (list || []).forEach((a) =>
+    EventBus.instance.emit("achievement:awarded", {
+      achievementKey: a.key,
+      name: a.name,
+      points: a.points,
+    })
+  );
+}
+
 // "Ana", "Ana and Ben", "Ana, Ben and 3 more"
 function nameList(names, max = 6) {
   if (names.length <= 2) return names.join(" and ");
@@ -78,6 +91,7 @@ export {
   monthDay,
   gateLabel,
   adventRequest,
+  emitAchievements,
   nameList,
   sampleNames,
   localToday,

@@ -1306,7 +1306,11 @@ function renderAdvent(view, buildPayload) {
 
 app.get(
   ["/advent", "/advent.html"],
-  renderAdvent("advent", (season, userId) => apiAdventRouter.buildScenePayload(season, userId))
+  renderAdvent("advent", async (season, userId, req) =>
+    apiAdventRouter.buildScenePayload(season, userId, {
+      previewResults: await apiAdventRouter.readResultsPreview(req, userId),
+    })
+  )
 );
 // Standalone ski game: no site shell; signed-out visitors can play but not save
 app.get(

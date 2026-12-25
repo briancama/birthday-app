@@ -5,9 +5,12 @@ import {
   gateLabel,
   monthDay,
   sampleNames,
+  nameList,
   localToday,
   escapeHtml,
   onStaleReturn,
+  adventRequest,
+  emitAchievements,
 } from "../components/advent-shared.js";
 
 const LAST_DOOR_KEY = "advent-last-door";
@@ -22,8 +25,10 @@ const INTRO = `December is a busy month where the weather gets bad and staying a
 // The Yeti peeks in from a random page edge every so often
 const PEEK_EVERY_MS = [7000, 13000];
 const PEEK_SHOW_MS = 2600;
-// Times a signed-in player caught the peeking Yeti, per season (for a future 24-catch achievement)
+// Times a signed-in player caught the peeking Yeti, per season; at layout.yetiCatches the page
+// reports it and Yeti Spotter is awarded (the flag stops repeat reports)
 const yetiCatchesKey = (year, userId) => `advent-yeti-catches:${year}:${userId}`;
+const yetiAwardKey = (year, userId) => `advent-yeti-award:${year}:${userId}`;
 
 function ordinalSuffix(n) {
   if (n % 100 >= 11 && n % 100 <= 13) return "th";
@@ -84,7 +89,9 @@ class AdventScenePage extends BrispacePage {
       if (userId) {
         try {
           const key = yetiCatchesKey(this.year, userId);
-          localStorage.setItem(key, String((Number(localStorage.getItem(key)) || 0) + 1));
+          const count = (Number(localStorage.getItem(key)) || 0) + 1;
+          localStorage.setItem(key, String(count));
+          this.reportYetiCatches(userId, count);
         } catch {
           // storage unavailable (private mode); the catch just doesn't count
         }
@@ -100,9 +107,31 @@ class AdventScenePage extends BrispacePage {
     };
   }
 
+  // Once the catch count reaches the Yeti Spotter tier, tell the server once. A failed report
+  // is retried on the next catch (the flag is only set on success).
+  async reportYetiCatches(userId, count) {
+    const tier = this.data.layout.yetiCatches;
+    if (!tier || count < tier) return;
+    const flag = yetiAwardKey(this.year, userId);
+    if (localStorage.getItem(flag) || this.reportingCatches) return;
+    this.reportingCatches = true;
+    try {
+      const { achievements } = await adventRequest(this.year, "POST", "/yeti-catches", { count });
+      localStorage.setItem(flag, "1");
+      emitAchievements(achievements);
+    } catch (err) {
+      console.warn("Yeti catch report failed:", err.message);
+    } finally {
+      this.reportingCatches = false;
+    }
+  }
+
   async refresh() {
     try {
-      const res = await fetch(`/api/advent/${encodeURIComponent(this.year)}`);
+      // Keep an admin's results preview across refreshes
+      const preview = new URLSearchParams(location.search).get("preview");
+      const query = preview === "results" ? "?preview=results" : "";
+      const res = await fetch(`/api/advent/${encodeURIComponent(this.year)}${query}`);
       if (!res.ok) throw new Error("Couldn't refresh the run");
       this.data = await res.json();
     } catch (err) {
@@ -180,6 +209,11 @@ class AdventScenePage extends BrispacePage {
     return this.view === "waiting";
   }
 
+  // The wrap-up (closed season, or admin preview via ?preview=results)
+  get results() {
+    return this.data.results || null;
+  }
+
   // ── Render ─────────────────────────────────────────────────────────────────
 
   render() {
@@ -187,7 +221,9 @@ class AdventScenePage extends BrispacePage {
     const opened = this.openedDays;
     const todayDoor = this.data.days.find((d) => d.date === today) || null;
 
+    document.body.dataset.adventResults = String(!!this.results);
     this.renderNotice(today, todayDoor, opened);
+    this.renderResults();
     if (this.view === "run") this.renderHud(todayDoor);
     this.renderGates(today, opened);
     this.renderTracks(opened);
@@ -202,7 +238,8 @@ class AdventScenePage extends BrispacePage {
 
   renderHud(todayDoor) {
     const { group } = this.data;
-    const names = (todayDoor && this.data.presence[todayDoor.day]) || [];
+    const final = !!this.results;
+    const names = (todayDoor && !final && this.data.presence[todayDoor.day]) || [];
     const fmt = (n) => n.toLocaleString("en-US");
     const fill = group.target ? Math.min(100, (group.total / group.target) * 100) : 0;
     const stages = this.data.layout.meter;
@@ -214,7 +251,7 @@ class AdventScenePage extends BrispacePage {
         <dd><span class="advent-hud__num">${value}</span></dd>
       </div>`;
     document.getElementById("adventHud").innerHTML = `
-      <h2 class="advent-hud__title">Stats</h2>
+      <h2 class="advent-hud__title">${final ? "Final stats" : "Stats"}</h2>
       <dl class="advent-hud__stats">
         ${stat("Gates cleared", fmt(group.total))}
         ${stat("Signed up", fmt(group.participants))}
@@ -251,8 +288,18 @@ class AdventScenePage extends BrispacePage {
     let html = "";
     const starts = `${monthDay(season.starts_on)}${ordinalSuffix(Number(season.starts_on.slice(8)))}`;
 
-    if (season.is_closed) {
+    if (this.results) {
+      // The wrap-up section carries the headline; the notice just keeps the player's pick
+      html = me
+        ? `<p>You skied the <strong>${escapeHtml(labels.categories[me.category].label)}</strong> track
+            at a <strong>${escapeHtml(labels.levels[me.level].label)}</strong> effort level.</p>`
+        : "";
+    } else if (season.is_closed) {
       html = `<p class="advent-notice__title">That's a wrap for ${escapeHtml(season.year)}.</p>`;
+    } else if (!season.is_open && signedIn && me) {
+      html = `
+        <p class="advent-notice__title">That's a wrap for ${escapeHtml(season.year)}.</p>
+        <p>The gates are closed. Final results and achievements are coming soon.</p>`;
     } else if (!signedIn) {
       html = `
         ${beforeStart ? `<p class="advent-notice__title">Starts ${starts}</p>` : ""}
@@ -282,6 +329,198 @@ class AdventScenePage extends BrispacePage {
       }
     }
     document.getElementById("adventNotice").innerHTML = html;
+  }
+
+  // ── Season wrap-up ─────────────────────────────────────────────────────────
+
+  renderResults() {
+    const el = document.getElementById("adventResults");
+    const r = this.results;
+    el.hidden = !r;
+    if (!r) {
+      el.innerHTML = "";
+      return;
+    }
+    el.innerHTML = [
+      this.renderWrapHero(r),
+      this.renderMyRun(r),
+      this.renderHall(r),
+      this.renderSkiPodium(r),
+      this.renderCrewFavorites(r),
+      `<h2 class="advent-results__slope-title">The whole run</h2>`,
+    ].join("");
+  }
+
+  fmt(n) {
+    return Number(n || 0).toLocaleString("en-US");
+  }
+
+  // Big logo-type number + mono label, like the crew stats box
+  stat(value, label) {
+    return `
+      <div class="advent-wrap__stat">
+        <span class="advent-hud__num">${value}</span>
+        <span class="advent-wrap__label">${label}</span>
+      </div>`;
+  }
+
+  badge(suffix, art, { size = "", caption = true } = {}) {
+    const a = art[suffix];
+    if (!a) return "";
+    return `
+      <figure class="advent-award ${size}">
+        <img class="advent-award__img" src="${escapeHtml(a.image_url || "")}" alt="" width="48" height="48" />
+        ${
+          caption
+            ? `<figcaption class="advent-award__name">${escapeHtml(a.name)}<small>+${a.points} pts</small></figcaption>`
+            : ""
+        }
+      </figure>`;
+  }
+
+  renderWrapHero(r) {
+    const { season } = this.data;
+    const c = r.crew;
+    const note = r.escaped
+      ? `That's it for this little exercise challenge. I really enjoy making these dumb things for you all, and I hope they brought you even a tiny bit of joy. And this year we actually escaped the Yeti. Thank you for every gate.`
+      : `That's it for this little exercise challenge. I really enjoy making these dumb things for you all, and I hope they brought you even a tiny bit of joy. We didn't escape the Yeti this time, but there's always next year.`;
+    return `
+      <section class="advent-wrap" aria-labelledby="adventWrapTitle">
+        ${r.preview ? `<p class="advent-wrap__preview">Admin preview · the season isn't closed yet</p>` : ""}
+        <p class="advent-wrap__kicker">That's a wrap on ${escapeHtml(season.year)}</p>
+        <h2 class="advent-wrap__title" id="adventWrapTitle">${r.escaped ? "We escaped the Yeti!" : "Thanks for skiing with me."}</h2>
+        <p class="advent-wrap__story">${note}</p>
+        <p class="advent-wrap__signoff">&ndash; Brian</p>
+        <div class="advent-wrap__stats">
+          ${this.stat(this.fmt(c.gates_cleared), "gates cleared")}
+          ${this.stat(this.fmt(c.participants), "signed up")}
+          ${this.stat(this.fmt(c.exercises_done), "exercises checked off")}
+          ${this.stat(this.fmt(c.meditations), "meditations finished")}
+        </div>
+        ${
+          r.escaped
+            ? `<p class="advent-wrap__escaped"><img class="advent-px" src="/images/advent/sprites/skier-arms-up.png" alt="" /> Everyone who cleared a gate earned <strong>We Escaped the Yeti</strong>.</p>`
+            : ""
+        }
+      </section>`;
+  }
+
+  renderMyRun(r) {
+    const me = r.me;
+    if (!me) return "";
+    const { labels } = this.data;
+    const days = this.data.days.length;
+    const track = me.favorite_track ? labels.categories[me.favorite_track]?.label : null;
+    const points = me.achievements.reduce((sum, a) => sum + (a.points || 0), 0);
+    const badges = me.achievements.map((a) => this.badge(a.suffix, r.art)).join("");
+    const extras = [
+      me.extra_merry ? `${this.fmt(me.extra_merry)} at Extra Merry` : "",
+      me.own ? `${this.fmt(me.own)} of your own thing` : "",
+      me.meditations ? `${me.meditations} meditation${me.meditations === 1 ? "" : "s"}` : "",
+    ].filter(Boolean);
+    return `
+      <section class="advent-panel advent-myrun" aria-labelledby="adventMyRunTitle">
+        <h2 id="adventMyRunTitle">Your run</h2>
+        <div class="advent-wrap__stats advent-myrun__stats">
+          ${this.stat(`${me.gates}<span class="advent-hud__of">/${days}</span>`, "gates cleared")}
+          ${this.stat(this.fmt(me.on_time), "cleared same day")}
+          ${this.stat(this.fmt(me.exercises), "exercises")}
+          ${track ? this.stat(escapeHtml(track), "favorite track") : ""}
+        </div>
+        ${extras.length ? `<p class="advent-myrun__extras">${escapeHtml(extras.join(" · "))}</p>` : ""}
+        ${
+          me.ski
+            ? `<p class="advent-myrun__extras">Yeti, Set, Ski best: <strong>${this.fmt(me.ski.score)}</strong> (${this.ordinal(me.ski.rank)} overall)</p>`
+            : ""
+        }
+        ${
+          me.achievements.length
+            ? `<h3 class="advent-myrun__sub">Your achievements <small>+${points} pts</small></h3>
+               <div class="advent-awards">${badges}</div>`
+            : `<p class="advent-myrun__extras">No achievements this year, but the gates you cleared still counted for the crew.</p>`
+        }
+      </section>`;
+  }
+
+  renderHall(r) {
+    const rows = r.hall
+      .filter((h) => h.names.length && r.art[h.suffix])
+      .map(
+        (h) => `
+          <li class="advent-hall__row">
+            ${this.badge(h.suffix, r.art, { caption: false })}
+            <div>
+              <h3 class="advent-hall__name">${escapeHtml(r.art[h.suffix].name)}</h3>
+              <p class="advent-hall__desc">${escapeHtml(r.art[h.suffix].description || "")}</p>
+              <p class="advent-hall__names">${escapeHtml(nameList(h.names, 12))}</p>
+            </div>
+          </li>`
+      )
+      .join("");
+    if (!rows) return "";
+    return `
+      <section class="advent-panel advent-hall" aria-labelledby="adventHallTitle">
+        <h2 id="adventHallTitle">Hall of fame</h2>
+        <ul class="advent-hall__list">${rows}</ul>
+      </section>`;
+  }
+
+  renderSkiPodium(r) {
+    if (!r.ski_podium.length) return "";
+    const medal = ["ski_gold", "ski_silver", "ski_bronze"];
+    const rows = r.ski_podium
+      .map(
+        (row) => `
+          <li class="advent-podium__row" data-place="${row.place}">
+            ${this.badge(medal[row.place - 1], r.art, { caption: false })}
+            <span class="advent-podium__place">${this.ordinal(row.place)}</span>
+            <span class="advent-podium__name">${escapeHtml(row.name)}${row.is_me ? " (you)" : ""}</span>
+            <span class="advent-podium__score">${this.fmt(row.value)}</span>
+          </li>`
+      )
+      .join("");
+    return `
+      <section class="advent-panel advent-podium" aria-labelledby="adventPodiumTitle">
+        <h2 id="adventPodiumTitle">Yeti, Set, Ski podium</h2>
+        <p class="advent-hall__desc">Best overall score of the season.</p>
+        <ol class="advent-podium__list">${rows}</ol>
+        <p class="advent-ski-earned"><a class="advent-link" href="/advent/ski/leaderboard">All three boards</a> · <a class="advent-link" href="/advent/ski">Keep skiing</a></p>
+      </section>`;
+  }
+
+  renderCrewFavorites(r) {
+    const c = r.crew;
+    const { labels } = this.data;
+    const favs = c.favorite_exercises
+      .map(
+        (f, i) =>
+          `<li><span class="advent-podium__place">${i + 1}</span> ${escapeHtml(f.name)} <small>${this.fmt(f.count)} check-offs</small></li>`
+      )
+      .join("");
+    const busiest = c.busiest_day
+      ? this.data.days.find((d) => d.day === c.busiest_day.day)
+      : null;
+    const facts = [
+      busiest
+        ? `Busiest gate: <strong>${escapeHtml(monthDay(busiest.date))}</strong> (${this.fmt(c.busiest_day.count)} cleared)`
+        : "",
+      c.favorite_track
+        ? `Most-skied track: <strong>${escapeHtml(labels.categories[c.favorite_track]?.label || c.favorite_track)}</strong>`
+        : "",
+      c.gates_cleared ? `<strong>${c.on_time_pct}%</strong> of gates were cleared the same day they opened` : "",
+      c.own_done ? `<strong>${this.fmt(c.own_done)}</strong> "did my own thing" check-offs` : "",
+    ].filter(Boolean);
+    if (!favs && !facts.length) return "";
+    return `
+      <section class="advent-panel advent-favorites" aria-labelledby="adventFavTitle">
+        <h2 id="adventFavTitle">Crew favorites</h2>
+        ${favs ? `<ol class="advent-favorites__list">${favs}</ol>` : ""}
+        ${facts.length ? `<ul class="advent-favorites__facts">${facts.map((f) => `<li>${f}</li>`).join("")}</ul>` : ""}
+      </section>`;
+  }
+
+  ordinal(n) {
+    return `${n}${ordinalSuffix(n)}`;
   }
 
   renderGates(today, opened) {
@@ -419,8 +658,8 @@ class AdventScenePage extends BrispacePage {
   scrollToToday(todayDoor) {
     const nav = performance.getEntriesByType("navigation")[0];
     // Before joining only START shows; the slope window is overflow-hidden, so scrolling to a
-    // later (hidden) gate would push START out of view.
-    if (this.view !== "run" || !todayDoor || location.hash || nav?.type === "back_forward") return;
+    // later (hidden) gate would push START out of view. The wrap-up starts at the top too.
+    if (this.view !== "run" || this.results || !todayDoor || location.hash || nav?.type === "back_forward") return;
     const gate = document.querySelector(`.advent-gate[data-day="${todayDoor.day}"]`);
     gate?.scrollIntoView({ block: "center" });
   }

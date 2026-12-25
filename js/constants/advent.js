@@ -4,6 +4,137 @@
 const EVENT_NAME = "Yeti, Set, Go";
 // Awarded once on sign-up; seeded per year in sql/<year>_11_28_advent_signup_achievement.sql
 const signupAchievementKey = (year) => `advent_${year}_signed_up`;
+const achievementKey = (year, suffix) => `advent_${year}_${suffix}`;
+
+// Season achievements by key suffix (advent_<year>_<suffix>). Rows are seeded per year in
+// sql/<year>_12_24_advent_achievements.sql; names/points there must match this list, which the
+// server uses to decide who qualifies and the results page uses for the Hall of Fame order.
+//   when: "signup"  = awarded by PUT /me, "checkin" = checked on every check-in save,
+//         "catch"   = yeti peek catches, "close" = awarded by the admin Close action only
+// Art lives in images/advent/awards/ (drawn by scripts/draw-advent-awards.js).
+const ACHIEVEMENTS = [
+  {
+    suffix: "signed_up",
+    when: "signup",
+    name: "Yeti, Set, Go",
+    description: "Signed up for the 2026 advent calendar",
+    points: 2,
+    show_on_profile: true,
+    hint: "Sign up for the December advent calendar.",
+    art: "/images/advent/awards/signed-up.svg",
+  },
+  {
+    suffix: "gates_12",
+    when: "checkin",
+    gates: 12,
+    name: "Halfway Down",
+    description: "Cleared 12 gates of the advent run.",
+    points: 2,
+    show_on_profile: false,
+    hint: "Clear 12 gates in the December advent calendar.",
+    art: "/images/advent/awards/halfway.svg",
+  },
+  {
+    suffix: "gates_24",
+    when: "checkin",
+    gates: 24,
+    name: "Full Run",
+    description: "Cleared every gate from Dec 1 to Christmas Eve.",
+    points: 6,
+    show_on_profile: true,
+    hint: "Clear all 24 gates in the December advent calendar.",
+    art: "/images/advent/awards/full-run.svg",
+  },
+  {
+    suffix: "on_time_12",
+    when: "checkin",
+    onTime: 12,
+    name: "Fresh Tracks",
+    description: "Cleared 12 gates on the same day they opened, no catching up.",
+    points: 2,
+    show_on_profile: false,
+    hint: "Clear 12 advent gates on the day they open, instead of catching up later.",
+    art: "/images/advent/awards/fresh-tracks.svg",
+  },
+  {
+    suffix: "all_tracks",
+    when: "checkin",
+    allTracks: true,
+    name: "Santa, Reindeer & Elf",
+    description: "Checked off exercises from all three advent tracks.",
+    points: 2,
+    show_on_profile: false,
+    hint: "Do an exercise from every track in the December advent calendar.",
+    art: "/images/advent/awards/all-tracks.svg",
+  },
+  {
+    suffix: "meditated",
+    when: "checkin",
+    meditations: true,
+    name: "Inner Yeti",
+    description: "Finished every guided meditation on the advent rest days.",
+    points: 2,
+    show_on_profile: false,
+    hint: "Listen to both rest-day meditations in the December advent calendar.",
+    art: "/images/advent/awards/inner-yeti.svg",
+  },
+  {
+    suffix: "yeti_spotter",
+    when: "catch",
+    catches: 24,
+    name: "Yeti Spotter",
+    description: "Caught the Yeti peeking 24 times.",
+    points: 3,
+    show_on_profile: true,
+    hint: "Something keeps peeking in from the edge of the advent calendar.",
+    art: "/images/advent/awards/yeti-spotter.svg",
+  },
+  {
+    suffix: "escaped",
+    when: "close",
+    name: "We Escaped the Yeti",
+    description: "Part of the crew that reached the bottom of the mountain.",
+    points: 3,
+    show_on_profile: true,
+    hint: "Help the advent crew reach its group goal.",
+    art: "/images/advent/awards/escaped.svg",
+  },
+  {
+    suffix: "ski_gold",
+    when: "close",
+    skiPlace: 1,
+    name: "Yeti, Set, Ski: 1st place",
+    description: "Top overall score in the Yeti, Set, Ski game.",
+    points: 5,
+    show_on_profile: true,
+    hint: "Top the Yeti, Set, Ski overall score board.",
+    art: "/images/advent/awards/ski-gold.svg",
+  },
+  {
+    suffix: "ski_silver",
+    when: "close",
+    skiPlace: 2,
+    name: "Yeti, Set, Ski: 2nd place",
+    description: "Second best overall score in the Yeti, Set, Ski game.",
+    points: 3,
+    show_on_profile: true,
+    hint: "Finish second on the Yeti, Set, Ski overall score board.",
+    art: "/images/advent/awards/ski-silver.svg",
+  },
+  {
+    suffix: "ski_bronze",
+    when: "close",
+    skiPlace: 3,
+    name: "Yeti, Set, Ski: 3rd place",
+    description: "Third best overall score in the Yeti, Set, Ski game.",
+    points: 2,
+    show_on_profile: true,
+    hint: "Finish third on the Yeti, Set, Ski overall score board.",
+    art: "/images/advent/awards/ski-bronze.svg",
+  },
+];
+// Hall of Fame sections on the results page, in order (suffixes whose earners are listed)
+const HALL_OF_FAME = ["gates_24", "on_time_12", "all_tracks", "meditated", "yeti_spotter"];
 
 const CATEGORIES = {
   strength: {
@@ -207,6 +338,9 @@ module.exports = {
   LIFTS,
   LIFT_CHAIRS,
   METER_STAGES,
+  ACHIEVEMENTS,
+  HALL_OF_FAME,
   signupAchievementKey,
+  achievementKey,
   formatAmount,
 };

@@ -776,6 +776,286 @@
   margin-bottom: 1.5rem;
 }
 
+/* ── Season wrap-up (closed season or admin ?preview=results) ───────────── */
+
+.theme-advent .advent-results {
+  display: grid;
+  gap: 1.75rem;
+  margin: 0 0 2rem;
+  color: var(--advent-slate);
+}
+
+.theme-advent .advent-results .advent-panel h2 {
+  margin-bottom: 0.6rem;
+  font-size: 20px;
+}
+
+/* Hero: big logo-type headline over the crew's numbers */
+.theme-advent .advent-wrap {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  padding: 1.5rem 0 0.5rem;
+  border-top: var(--advent-px) solid var(--advent-ink);
+  border-bottom: var(--advent-px) solid var(--advent-ink);
+}
+
+.theme-advent .advent .advent-wrap__preview {
+  padding: 0.2rem 0.6rem;
+  background: var(--advent-gold);
+  color: var(--advent-ink);
+  font: 500 11px var(--advent-font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.theme-advent .advent .advent-wrap__kicker {
+  color: var(--advent-green);
+  font: 400 26px/1 var(--advent-font-script);
+  text-shadow:
+    1px 1px 0 var(--advent-green-dark),
+    2px 2px 0 var(--advent-green-dark);
+}
+
+.theme-advent .advent .advent-wrap__title {
+  color: var(--advent-blue);
+  font: italic 900 clamp(32px, 9vw, 52px) / 1 var(--advent-font-logo);
+  letter-spacing: -0.01em;
+}
+
+.theme-advent .advent .advent-wrap__story {
+  max-width: 48ch;
+  font-size: 16px;
+}
+
+.theme-advent .advent .advent-wrap__signoff {
+  color: var(--advent-green);
+  font: 400 24px/1 var(--advent-font-script);
+  text-shadow: 1px 1px 0 var(--advent-green-dark);
+}
+
+.theme-advent .advent-wrap__stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 1rem 1.25rem;
+  width: 100%;
+  margin-top: 0.5rem;
+}
+
+.theme-advent .advent-wrap__stat {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.6rem 0 0.75rem;
+  border-top: 1px dashed var(--advent-rule);
+}
+
+.theme-advent .advent-wrap__stat .advent-hud__num {
+  font-size: 40px;
+}
+
+.theme-advent .advent-wrap__label {
+  color: var(--advent-muted);
+  font: 500 11px var(--advent-font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.theme-advent .advent .advent-wrap__escaped {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  color: var(--advent-green-ink);
+  font-size: 14px;
+}
+
+.theme-advent .advent-wrap__escaped .advent-px {
+  width: calc(var(--advent-sprite-scale) * 16px);
+  height: auto;
+  image-rendering: pixelated;
+}
+
+/* Achievement badges: the SVGs carry their own 95-style bevel, so no card around them */
+.theme-advent .advent-awards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.25rem;
+  margin-top: 0.75rem;
+}
+
+.theme-advent .advent-award {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: center;
+  width: 92px;
+  margin: 0;
+  text-align: center;
+}
+
+.theme-advent .advent-award__img {
+  width: var(--advent-award-size, 64px);
+  height: var(--advent-award-size, 64px);
+  image-rendering: pixelated;
+}
+
+.theme-advent .advent-award__name {
+  display: grid;
+  color: var(--advent-slate);
+  font: 600 12px/1.25 var(--advent-font-body);
+}
+
+.theme-advent .advent-award__name small {
+  color: var(--advent-muted);
+  font: 400 11px var(--advent-font-mono);
+}
+
+.theme-advent .advent-myrun__stats {
+  margin-top: 0.25rem;
+}
+
+.theme-advent .advent-myrun__stats .advent-hud__num {
+  font-size: 34px;
+}
+
+.theme-advent .advent .advent-myrun__extras {
+  margin-top: 0.5rem;
+  color: var(--advent-muted);
+  font: 400 13px/1.5 var(--advent-font-mono);
+}
+
+.theme-advent .advent .advent-myrun__sub {
+  margin-top: 1.25rem;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.theme-advent .advent .advent-myrun__sub small {
+  margin-left: 0.4rem;
+  color: var(--advent-muted);
+  font: 400 12px var(--advent-font-mono);
+}
+
+/* Hall of fame: badge beside the earners */
+.theme-advent .advent-hall__list,
+.theme-advent .advent-podium__list,
+.theme-advent .advent-favorites__list,
+.theme-advent .advent-favorites__facts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.theme-advent .advent-hall__row {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  padding: 0.9rem 0;
+  border-top: 1px dashed var(--advent-rule);
+}
+
+.theme-advent .advent-hall__row .advent-award {
+  --advent-award-size: 56px;
+  flex-shrink: 0;
+  width: auto;
+}
+
+.theme-advent .advent .advent-hall__name {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.theme-advent .advent .advent-hall__desc {
+  color: var(--advent-muted);
+  font-size: 13px;
+}
+
+.theme-advent .advent .advent-hall__names {
+  margin-top: 0.3rem;
+  color: var(--advent-green-ink);
+  font: 500 14px/1.45 var(--advent-font-body);
+}
+
+/* Ski podium rows: medal, place, name, score */
+.theme-advent .advent-podium__row {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.5rem 0;
+  border-top: 1px dashed var(--advent-rule);
+}
+
+.theme-advent .advent-podium__row .advent-award {
+  --advent-award-size: 40px;
+  width: auto;
+}
+
+.theme-advent .advent-podium__place {
+  color: var(--advent-red);
+  font: italic 900 20px/1 var(--advent-font-logo);
+}
+
+.theme-advent .advent-podium__name {
+  font-weight: 600;
+}
+
+.theme-advent .advent-podium__score {
+  font: 500 15px var(--advent-font-mono);
+}
+
+.theme-advent .advent-favorites__list li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+  padding: 0.4rem 0;
+  border-top: 1px dashed var(--advent-rule);
+  font-weight: 600;
+}
+
+.theme-advent .advent-favorites__list small {
+  margin-left: auto;
+  color: var(--advent-muted);
+  font: 400 12px var(--advent-font-mono);
+}
+
+.theme-advent .advent-favorites__facts {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.9rem;
+  font-size: 14px;
+}
+
+.theme-advent .advent-favorites__facts li::before {
+  content: "▸ ";
+  color: var(--advent-green);
+}
+
+.theme-advent .advent .advent-results__slope-title {
+  margin-top: 0.5rem;
+  color: var(--advent-green);
+  font: 400 26px/1 var(--advent-font-script);
+  text-shadow:
+    1px 1px 0 var(--advent-green-dark),
+    2px 2px 0 var(--advent-green-dark);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .theme-advent .advent-results > * {
+    animation: advent-rise 0.4s steps(4) both;
+  }
+
+  .theme-advent .advent-results > :nth-child(2) {
+    animation-delay: 0.12s;
+  }
+
+  .theme-advent .advent-results > :nth-child(3) {
+    animation-delay: 0.24s;
+  }
+
+  .theme-advent .advent-results > :nth-child(n + 4) {
+    animation-delay: 0.36s;
+  }
+}
+
 /* ── Slope ──────────────────────────────────────────────────────────────── */
 
 .theme-advent .advent-slope {

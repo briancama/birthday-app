@@ -11,7 +11,7 @@ VALUES (
   2,
   '{"hint": "Sign up for the December advent calendar."}'::jsonb,
   true,
-  '/images/advent/sprites/skier-arms-up.png'
+  '/images/advent/awards/signed-up.svg'
 )
 ON CONFLICT (key) DO UPDATE
 SET

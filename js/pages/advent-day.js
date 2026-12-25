@@ -1,6 +1,7 @@
 import { BrispacePage } from "./brispace.js";
 import {
   adventRequest,
+  emitAchievements,
   monthDay,
   sampleNames,
   localToday,
@@ -206,7 +207,7 @@ class AdventDayPage extends BrispacePage {
     } else if (done) {
       html = this.renderDone(done);
     } else if (!this.data.season.is_open) {
-      html = `<p class="advent-panel">${escapeHtml(this.data.season.year)} is over. Thanks for playing.</p>`;
+      html = `<p class="advent-panel">${escapeHtml(this.data.season.year)} is over. <a href="/advent">See how the crew did.</a></p>`;
     } else if (door.kind === "rest") {
       html = this.renderRest();
     } else {
@@ -531,6 +532,7 @@ class AdventDayPage extends BrispacePage {
       if (result?.lit?.length) {
         this.showSuccessToast("Gate cleared. The crew just pulled further ahead of the Yeti!");
       }
+      emitAchievements(result?.achievements);
       this.revealNext = true;
       if (this.door.kind === "rest") this.stampKey = "rest";
       if (result) await this.refresh();
@@ -575,6 +577,7 @@ class AdventDayPage extends BrispacePage {
       if (result.lit?.length) {
         this.showSuccessToast("Gate cleared. The crew just pulled further ahead of the Yeti!");
       }
+      emitAchievements(result.achievements);
       this.stampKey = body.kind;
       await this.refresh();
     } catch (err) {
@@ -632,6 +635,7 @@ class AdventDayPage extends BrispacePage {
         if (result.lit?.length) {
           this.showSuccessToast("Gate cleared. The crew just pulled further ahead of the Yeti!");
         }
+        emitAchievements(result.achievements);
         // Quietly keep the server's copy (no re-render, so the stamp doesn't replay)
         if (sent && result.item && entry.want === sent) this.applyItem(key, result.item);
       } while (entry.want !== sent);

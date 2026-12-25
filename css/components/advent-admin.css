@@ -31,6 +31,25 @@
   margin: 2rem 0 1.5rem;
 }
 
+/* ── Season panel (results preview + Close) ────────────────────────────── */
+
+.theme-advent .advent-admin__season {
+  margin: 0 0 2rem;
+}
+
+.theme-advent .advent-admin__season .advent-admin__actions {
+  margin-top: 0.9rem;
+}
+
+/* Close is the one red action on this page */
+.theme-advent .advent-admin [data-action="close-season"]:not(:disabled) {
+  background: var(--advent-red);
+}
+
+.theme-advent .advent-admin [data-action="close-season"]:hover:not(:disabled) {
+  background: var(--advent-red-dark);
+}
+
 /* ── Day strip ──────────────────────────────────────────────────────────── */
 
 .theme-advent .advent-admin__days ol {

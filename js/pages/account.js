@@ -387,6 +387,7 @@ class AccountPage extends BasePage {
       case "walktober_award":
         return "walktober_award";
       case "advent_milestone":
+      case "advent_award":
         return "advent_milestone";
       default:
         return "other";
@@ -465,6 +466,7 @@ class AccountPage extends BasePage {
       case "walktober_award":
         return "Walktober";
       case "advent_milestone":
+      case "advent_award":
         return "Yeti, Set, Go";
       case "other":
         return "Other Updates";

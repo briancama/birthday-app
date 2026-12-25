@@ -159,8 +159,35 @@ class AdventAdminPage extends BrispacePage {
 
   render() {
     document.getElementById("adventAdminBody").innerHTML =
-      `${this.renderDayStrip()}${this.renderDay()}`;
+      `${this.renderSeason()}${this.renderDayStrip()}${this.renderDay()}`;
     this.refreshChrome();
+  }
+
+  // Season panel: wrap-up preview, and the Close action once the run has ended everywhere.
+  // Closing awards the ski podium + We Escaped the Yeti, re-checks everyone's achievements
+  // and flips /advent to the results screen.
+  renderSeason() {
+    const s = this.data.season;
+    const status = this.status.get("season");
+    let state;
+    if (s.is_closed) state = "Closed. Players see the wrap-up on /advent.";
+    else if (s.has_ended) state = "The run has ended. Close it to award the final achievements.";
+    else
+      state = `The run is still going (ends ${escapeHtml(monthDay(s.ends_on))}). Close unlocks after that.`;
+    return `
+      <section class="advent-panel advent-admin__season" aria-labelledby="adventSeasonHeading">
+        <h2 id="adventSeasonHeading">Season ${escapeHtml(s.year)}</h2>
+        <p>${state}</p>
+        <div class="advent-admin__actions">
+          <p class="advent-admin__status" role="status" data-status data-error="${!!status?.error}">${escapeHtml(status?.text || "")}</p>
+          <a class="advent-link" href="/advent?preview=results" target="_blank" rel="noopener">Preview results</a>
+          ${
+            s.is_closed
+              ? ""
+              : `<button type="button" class="advent-button" data-action="close-season" ${s.has_ended && !this.busy ? "" : "disabled"}>Close the season</button>`
+          }
+        </div>
+      </section>`;
   }
 
   renderDayStrip() {
@@ -352,6 +379,15 @@ class AdventAdminPage extends BrispacePage {
     const strip = document.querySelector(".advent-admin__days");
     if (strip) strip.outerHTML = this.renderDayStrip();
 
+    const seasonStatus = document.querySelector(".advent-admin__season [data-status]");
+    if (seasonStatus) {
+      const status = this.status.get("season");
+      seasonStatus.textContent = status?.text || "";
+      seasonStatus.dataset.error = String(!!status?.error);
+      const closeBtn = document.querySelector('[data-action="close-season"]');
+      if (closeBtn) closeBtn.disabled = this.busy || !this.data.season.has_ended;
+    }
+
     document.querySelectorAll('[data-action="pick-track"]').forEach((btn) => {
       const prefix = `${this.dayNumber}:${btn.dataset.track}:`;
       btn.dataset.dirty = String(
@@ -491,6 +527,9 @@ class AdventAdminPage extends BrispacePage {
       case "reset":
         this.resetOption(key);
         break;
+      case "close-season":
+        this.closeSeason();
+        break;
       case "variations": {
         const previewKey = btn.dataset.key;
         if (this.openVariations.has(previewKey)) this.openVariations.delete(previewKey);
@@ -577,6 +616,20 @@ class AdventAdminPage extends BrispacePage {
       this.drafts.delete(key);
       this.rerender();
       return "Reset to the library exercise.";
+    });
+  }
+  closeSeason() {
+    const ok = window.confirm(
+      `Close ${this.data.season.year}? This awards the Yeti, Set, Ski podium and "We Escaped the Yeti" (if the crew made it), re-checks everyone's achievements with a push notification, and shows the results screen on /advent. It can't be undone.`
+    );
+    if (!ok) return;
+    return this.run("season", "Closing...", async () => {
+      const result = await adventRequest(this.year, "POST", "/close");
+      this.data.season.is_closed = true;
+      this.data.season.is_open = false;
+      this.rerender();
+      const who = result.escaped ? "The crew escaped the Yeti." : "The Yeti caught up this year.";
+      return `Closed. ${result.awarded} new achievement${result.awarded === 1 ? "" : "s"} across ${result.players} players. ${who}`;
     });
   }
 }

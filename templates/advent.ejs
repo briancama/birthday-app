@@ -27,6 +27,7 @@
     data-auth="<%= advent.signed_in %>"
     data-advent-year="<%= year %>"
     data-advent-view="<%= view %>"
+    data-advent-results="<%= !!advent.results %>"
   >
     <%- include('partials/navigation-visitor', { navData: (typeof navData !== 'undefined' ? navData
     : {}), compactWallet: true }) %>
@@ -59,6 +60,8 @@
 
       <div class="advent-notice" id="adventNotice"></div>
       <div id="loginSignupContainer" class="advent-login" hidden></div>
+      <!-- Season wrap-up: filled by JS once advent.results ships (closed season or admin preview) -->
+      <section class="advent-results" id="adventResults" aria-label="Season results" hidden></section>
 
       <div class="advent-slope-window">
         <div class="advent-slope" id="adventSlope" data-sections-lit="<%= lit %>">

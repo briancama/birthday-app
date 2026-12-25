@@ -5,6 +5,7 @@ const router = express.Router();
 const { getSupabase, requireSignedUser, isAdminUser } = require("../js/utils/server-utils");
 const { createAndDeliverNotification } = require("../js/utils/notification-delivery");
 const {
+  EVENT_NAME,
   CATEGORIES,
   LEVELS,
   DAY_COPY,
@@ -18,7 +19,10 @@ const {
   LIFTS,
   LIFT_CHAIRS,
   METER_STAGES,
+  ACHIEVEMENTS,
+  HALL_OF_FAME,
   signupAchievementKey,
+  achievementKey,
   formatAmount,
 } = require("../js/constants/advent");
 const {
@@ -125,6 +129,8 @@ function describeSeason(season) {
     starts_on: season.starts_on,
     ends_on: season.ends_on,
     has_started: latestPossibleToday() >= season.starts_on,
+    // Over everywhere on Earth (UTC-12 has passed ends_on): the admin can close it
+    has_ended: earliestPossibleToday() > season.ends_on,
     is_closed: !!season.closed_at,
     is_open: !season.closed_at && earliestPossibleToday() <= season.ends_on,
   };
@@ -321,6 +327,7 @@ const SPRITE_SIZES = Object.fromEntries(
 );
 
 function sceneLayout() {
+  const spotter = ACHIEVEMENTS.find((a) => a.when === "catch");
   return {
     gates: GATES,
     scenery: SCENERY,
@@ -330,10 +337,13 @@ function sceneLayout() {
     meter: METER_STAGES,
     sections: SECTIONS.map((s) => ({ days: s.days })),
     sprites: SPRITE_SIZES,
+    // Catches of the peeking Yeti that earn Yeti Spotter (reported to POST …/yeti-catches)
+    yetiCatches: spotter ? spotter.catches : null,
   };
 }
 
-async function buildScenePayload(season, userId) {
+// `results` (the wrap-up) ships once the season is closed, or for an admin previewing it.
+async function buildScenePayload(season, userId, { previewResults = false } = {}) {
   const year = season.year;
   const [days, group, presence, participant, checkins] = await Promise.all([
     getDays(year),
@@ -342,7 +352,7 @@ async function buildScenePayload(season, userId) {
     getParticipant(year, userId),
     userId ? getMyCheckins(year, userId) : Promise.resolve([]),
   ]);
-  return {
+  const payload = {
     season: describeSeason(season),
     server_today: pacificToday(),
     days: days.map((d) => ({ ...d, date: doorDate(season, d.day) })),
@@ -353,6 +363,10 @@ async function buildScenePayload(season, userId) {
     signed_in: !!userId,
     me: participant ? { category: participant.category, level: participant.level, checkins } : null,
   };
+  if (season.closed_at || previewResults) {
+    payload.results = await buildResults(season, userId, participant);
+  }
+  return payload;
 }
 
 // The day's options for a track: edited content (advent_option_content) over the library.
@@ -560,6 +574,272 @@ async function notifySections(year, sections) {
   }
 }
 
+// ── Achievements ─────────────────────────────────────────────────────────────
+// Catalog rows are advent_<year>_<suffix> (sql/<year>_12_24_advent_achievements.sql); the rules
+// live in ACHIEVEMENTS (js/constants/advent.js). Earned achievements are never revoked.
+const ACH_COLUMNS = "key, name, description, points, image_url, show_on_profile";
+
+function suffixOf(year, key) {
+  const prefix = `advent_${year}_`;
+  return key.startsWith(prefix) ? key.slice(prefix.length) : null;
+}
+
+function toAchievement(year, row) {
+  return {
+    key: row.key,
+    suffix: suffixOf(year, row.key),
+    name: row.name,
+    description: row.description,
+    points: row.points,
+    image_url: row.image_url,
+  };
+}
+
+async function getAchievementRows(keys) {
+  if (!keys.length) return [];
+  const { data, error } = await supabase.from("achievements").select(ACH_COLUMNS).in("key", keys);
+  if (error) throw error;
+  return data || [];
+}
+
+// The season's achievements this player has, oldest first
+async function getMyAchievements(year, userId) {
+  const { data, error } = await supabase
+    .from("user_achievements")
+    .select(`awarded_at, achievements!inner(${ACH_COLUMNS})`)
+    .eq("user_id", userId)
+    .like("achievements.key", `advent_${year}_%`)
+    .order("awarded_at");
+  if (error) throw error;
+  return (data || []).map((r) => toAchievement(year, r.achievements));
+}
+
+// Check-in achievements this player's rows earn (see ACHIEVEMENTS: gates, onTime, allTracks, meditations)
+function qualifyingSuffixes(checkins, items) {
+  const opened = checkins.length;
+  const onTime = checkins.filter((c) => !c.is_backfill).length;
+  const tracks = new Set(
+    items.filter((i) => i.kind === "exercise" && i.category).map((i) => i.category)
+  );
+  const meditations = checkins.filter((c) => c.meditation_finished_at).length;
+  const meditationCount = Object.keys(MEDITATIONS).length;
+  return ACHIEVEMENTS.filter((a) => a.when === "checkin")
+    .filter(
+      (a) =>
+        (a.gates && opened >= a.gates) ||
+        (a.onTime && onTime >= a.onTime) ||
+        (a.allTracks && tracks.size >= Object.keys(CATEGORIES).length) ||
+        (a.meditations && meditationCount > 0 && meditations >= meditationCount)
+    )
+    .map((a) => a.suffix);
+}
+
+// Awards the listed [{ suffix, details }] the player doesn't have yet and returns only the new
+// ones. One advent_award inbox notification per call; push only when the season is closing
+// (mid-season they're on the page when this fires).
+async function awardSuffixes(year, userId, awards, { closing = false } = {}) {
+  if (!awards.length) return [];
+  const owned = new Set((await getMyAchievements(year, userId)).map((a) => a.suffix));
+  const fresh = [];
+  for (const { suffix, details } of awards.filter((a) => !owned.has(a.suffix))) {
+    const key = achievementKey(year, suffix);
+    const { data, error } = await supabase.rpc("rpc_award_achievement_by_key", {
+      p_user_id: userId,
+      p_key: key,
+      p_details: { year, ...(details || {}) },
+    });
+    if (error) throw error;
+    const row = Array.isArray(data) ? data[0] : data;
+    if (row && row.awarded) fresh.push(key);
+  }
+  if (!fresh.length) return [];
+  const awarded = (await getAchievementRows(fresh)).map((r) => toAchievement(year, r));
+  const points = awarded.reduce((sum, a) => sum + (a.points || 0), 0);
+  const body =
+    awarded.length === 1
+      ? `You earned "${awarded[0].name}" (+${points} pts).`
+      : `You earned ${awarded.length} achievements (+${points} pts): ${awarded.map((a) => a.name).join(", ")}.`;
+  try {
+    await createAndDeliverNotification({
+      userId,
+      type: "advent_award",
+      title: `${EVENT_NAME} ${year}`,
+      body,
+      url: "/advent",
+      data: {
+        action_label: closing ? "See the results" : "Back to the slope",
+        achievement_keys: fresh,
+      },
+      skipPush: !closing,
+    });
+  } catch (err) {
+    console.warn("Advent award notification failed:", err.message || err);
+  }
+  return awarded;
+}
+
+// Re-checks the check-in achievements for one player (plus any `extra` close-time awards) and
+// returns the new ones. Never throws: a failed award must not fail the check-in that caused it.
+async function awardPlayerAchievements(season, userId, { closing = false, extra = [] } = {}) {
+  const year = season.year;
+  try {
+    const [checkins, items] = await Promise.all([
+      supabase
+        .from("advent_checkins")
+        .select("day, is_backfill, meditation_finished_at")
+        .eq("year", year)
+        .eq("user_id", userId),
+      supabase
+        .from("advent_checkin_items")
+        .select("kind, category")
+        .eq("year", year)
+        .eq("user_id", userId),
+    ]);
+    if (checkins.error) throw checkins.error;
+    if (items.error) throw items.error;
+    const awards = qualifyingSuffixes(checkins.data || [], items.data || []).map((suffix) => ({
+      suffix,
+    }));
+    return await awardSuffixes(year, userId, [...awards, ...extra], { closing });
+  } catch (err) {
+    console.warn("Advent achievement check failed:", err.message || err);
+    return [];
+  }
+}
+
+// ── Results (season wrap-up) ─────────────────────────────────────────────────
+// Positive-only like presence: who earned what, never who didn't, and no per-person gate totals.
+
+function displayName(user) {
+  if (!user) return "Someone";
+  return (user.display_name || "").trim() || user.username || "Someone";
+}
+
+// Names behind every season achievement: { suffix: [name, ...] }
+async function getEarners(year) {
+  const { data, error } = await supabase
+    .from("user_achievements")
+    .select("awarded_at, achievements!inner(key), users!inner(username, display_name)")
+    .like("achievements.key", `advent_${year}_%`)
+    .order("awarded_at");
+  if (error) throw error;
+  const bySuffix = {};
+  (data || []).forEach((r) => {
+    const suffix = suffixOf(year, r.achievements.key);
+    (bySuffix[suffix] = bySuffix[suffix] || []).push(displayName(r.users));
+  });
+  return bySuffix;
+}
+
+function countBy(list, pick) {
+  const counts = new Map();
+  list.forEach((item) => {
+    const k = pick(item);
+    if (k != null) counts.set(k, (counts.get(k) || 0) + 1);
+  });
+  return counts;
+}
+
+function topOf(counts) {
+  let best = null;
+  counts.forEach((count, key) => {
+    if (!best || count > best.count) best = { key, count };
+  });
+  return best;
+}
+
+async function buildResults(season, userId, participant) {
+  const year = season.year;
+  const [group, checkins, items, earners, skiBoard, exercises, art, mine, myAch] =
+    await Promise.all([
+      getGroup(season),
+      supabase
+        .from("advent_checkins")
+        .select("user_id, day, is_backfill, meditation_finished_at")
+        .eq("year", year),
+      supabase
+        .from("advent_checkin_items")
+        .select("user_id, kind, exercise_key, category, level")
+        .eq("year", year),
+      getEarners(year),
+      buildSkiBoard(year, "score", userId),
+      supabase.from("advent_exercises").select("key, name"),
+      getAchievementRows(ACHIEVEMENTS.map((a) => achievementKey(year, a.suffix))),
+      userId ? getSkiBests(year, userId) : Promise.resolve(null),
+      userId ? getMyAchievements(year, userId) : Promise.resolve([]),
+    ]);
+  for (const r of [checkins, items, exercises]) if (r.error) throw r.error;
+  const allCheckins = checkins.data || [];
+  const allItems = items.data || [];
+  const exerciseItems = allItems.filter((i) => i.kind === "exercise");
+  const exerciseName = new Map((exercises.data || []).map((e) => [e.key, e.name]));
+
+  const busiest = topOf(countBy(allCheckins, (c) => c.day));
+  const favorites = [...countBy(exerciseItems, (i) => i.exercise_key).entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([key, count]) => ({ key, name: exerciseName.get(key) || key, count }));
+  const trackCounts = countBy(exerciseItems, (i) => i.category);
+  const favoriteTrack = topOf(trackCounts);
+
+  let me = null;
+  if (userId && participant) {
+    const myCheckins = allCheckins.filter((c) => c.user_id === userId);
+    const myItems = allItems.filter((i) => i.user_id === userId);
+    const myExercises = myItems.filter((i) => i.kind === "exercise");
+    const myTrack = topOf(countBy(myExercises, (i) => i.category));
+    me = {
+      gates: myCheckins.length,
+      on_time: myCheckins.filter((c) => !c.is_backfill).length,
+      exercises: myExercises.length,
+      own: myItems.length - myExercises.length,
+      extra_merry: myExercises.filter((i) => i.level === 3).length,
+      meditations: myCheckins.filter((c) => c.meditation_finished_at).length,
+      favorite_track: myTrack ? myTrack.key : null,
+      achievements: myAch,
+      ski: mine
+        ? { score: mine.best_score, rank: await skiRank(year, "score", mine.best_score) }
+        : null,
+    };
+  }
+
+  return {
+    preview: !season.closed_at,
+    escaped: group.total >= group.target,
+    crew: {
+      participants: group.participants,
+      active: new Set(allCheckins.map((c) => c.user_id)).size,
+      gates_cleared: group.total,
+      target: group.target,
+      sections_lit: group.sections_lit,
+      exercises_done: exerciseItems.length,
+      own_done: allItems.length - exerciseItems.length,
+      meditations: allCheckins.filter((c) => c.meditation_finished_at).length,
+      on_time_pct: allCheckins.length
+        ? Math.round((allCheckins.filter((c) => !c.is_backfill).length / allCheckins.length) * 100)
+        : 0,
+      busiest_day: busiest ? { day: busiest.key, count: busiest.count } : null,
+      favorite_exercises: favorites,
+      favorite_track: favoriteTrack ? favoriteTrack.key : null,
+      meditation_count: Object.keys(MEDITATIONS).length,
+    },
+    hall: HALL_OF_FAME.map((suffix) => ({ suffix, names: earners[suffix] || [] })),
+    ski_podium: skiBoard.filter((r) => r.place <= 3),
+    art: Object.fromEntries(
+      art.map((r) => [
+        suffixOf(year, r.key),
+        { name: r.name, description: r.description, points: r.points, image_url: r.image_url },
+      ])
+    ),
+    me,
+  };
+}
+
+// Admins can preview the wrap-up before closing with ?preview=results
+async function readResultsPreview(req, userId) {
+  return (req.query || {}).preview === "results" && !!userId && (await isAdminUser(userId));
+}
+
 // Shared guard for check-in writes: returns context or sends an error response.
 async function loadWritableDoor(req, res) {
   const userId = getSignedUserId(req);
@@ -610,7 +890,12 @@ router.get("/advent/:year", async (req, res) => {
     if (!year) return res.status(400).json({ error: "Invalid year" });
     const season = await getSeason(year);
     if (!season) return res.status(404).json({ error: "Advent season not found" });
-    return res.json(await buildScenePayload(season, getSignedUserId(req)));
+    const userId = getSignedUserId(req);
+    return res.json(
+      await buildScenePayload(season, userId, {
+        previewResults: await readResultsPreview(req, userId),
+      })
+    );
   } catch (err) {
     console.error("GET /api/advent/:year error:", err);
     return res.status(500).json({ error: "Failed to load the run" });
@@ -825,7 +1110,8 @@ async function markItem(ctx, itemKey, level, localDate, res) {
     .select(ITEM_COLUMNS)
     .single();
   if (error) throw error;
-  return res.json({ ok: true, lit, item: data });
+  const achievements = await awardPlayerAchievements(ctx.season, ctx.userId);
+  return res.json({ ok: true, lit, item: data, achievements });
 }
 
 // Body: { kind: open|rest, localDate }
@@ -849,7 +1135,9 @@ router.put("/advent/:year/checkins/:day", async (req, res) => {
     if (!["open", "rest"].includes(kind) || (kind === "rest") !== isRest) {
       return res.status(400).json({ error: "That check-in doesn't fit this door." });
     }
-    return res.json({ ok: true, lit: await ensureCheckin(ctx, kind, localDate) });
+    const lit = await ensureCheckin(ctx, kind, localDate);
+    const achievements = await awardPlayerAchievements(ctx.season, ctx.userId);
+    return res.json({ ok: true, lit, achievements });
   } catch (err) {
     console.error("PUT /api/advent/:year/checkins/:day error:", err);
     return res.status(500).json({ error: "Failed to clear the gate" });
@@ -881,7 +1169,8 @@ router.put("/advent/:year/checkins/:day/meditation", async (req, res) => {
     const finishedAt =
       (data && data[0] && data[0].meditation_finished_at) ||
       (await getMeditationFinished(ctx.year, ctx.userId, ctx.day));
-    return res.json({ ok: true, lit, meditation_finished_at: finishedAt });
+    const achievements = await awardPlayerAchievements(ctx.season, ctx.userId);
+    return res.json({ ok: true, lit, meditation_finished_at: finishedAt, achievements });
   } catch (err) {
     console.error("PUT /api/advent/:year/checkins/:day/meditation error:", err);
     return res.status(500).json({ error: "Failed to save your meditation" });
@@ -941,6 +1230,124 @@ router.delete("/advent/:year/checkins/:day", async (req, res) => {
   } catch (err) {
     console.error("DELETE /api/advent/:year/checkins/:day error:", err);
     return res.status(500).json({ error: "Failed to undo" });
+  }
+});
+
+// ── POST /api/advent/:year/yeti-catches ──────────────────────────────────────
+// The slope page counts catches of the peeking Yeti in localStorage and reports the total once
+// it reaches the Yeti Spotter tier. Body: { count }. Any signed-in player can earn it.
+router.post("/advent/:year/yeti-catches", async (req, res) => {
+  try {
+    const userId = getSignedUserId(req);
+    if (!userId) return res.status(401).json({ error: "Sign in first." });
+    const year = parseYear(req.params.year);
+    if (!year) return res.status(400).json({ error: "Invalid year" });
+    const season = await getSeason(year);
+    if (!season) return res.status(404).json({ error: "Advent season not found" });
+    const spotter = ACHIEVEMENTS.find((a) => a.when === "catch");
+    const count = Number(req.body && req.body.count);
+    if (!spotter || !Number.isInteger(count) || count < spotter.catches) {
+      return res.json({ achievements: [] });
+    }
+    const achievements = await awardSuffixes(year, userId, [
+      { suffix: spotter.suffix, details: { catches: count } },
+    ]);
+    return res.json({ achievements });
+  } catch (err) {
+    console.error("POST /api/advent/:year/yeti-catches error:", err);
+    return res.status(500).json({ error: "Failed to count that catch" });
+  }
+});
+
+// ── POST /api/advent/:year/close ─────────────────────────────────────────────
+// Admin only, once the season has ended everywhere. Awards the close-time achievements (ski
+// podium, We Escaped the Yeti), re-checks every player's check-in achievements (with push),
+// then sets closed_at so /advent shows the wrap-up. Idempotent: the award RPC only inserts
+// once and only new awards notify. Refuses to run if any catalog row is missing.
+router.post("/advent/:year/close", async (req, res) => {
+  try {
+    const adminId = await requireAdmin(req, res);
+    if (!adminId) return;
+    const year = parseYear(req.params.year);
+    if (!year) return res.status(400).json({ error: "Invalid year" });
+    const season = await getSeason(year);
+    if (!season) return res.status(404).json({ error: "Advent season not found" });
+    if (!describeSeason(season).has_ended) {
+      return res.status(409).json({ error: `${EVENT_NAME} isn't over yet.` });
+    }
+
+    const keys = ACHIEVEMENTS.map((a) => achievementKey(year, a.suffix));
+    const have = new Set((await getAchievementRows(keys)).map((r) => r.key));
+    const missing = keys.filter((k) => !have.has(k));
+    if (missing.length) {
+      return res.status(500).json({ error: `Missing achievement rows: ${missing.join(", ")}` });
+    }
+
+    const [participants, group, skiRows, activeRows] = await Promise.all([
+      supabase.from("advent_participants").select("user_id").eq("year", year),
+      getGroup(season),
+      supabase
+        .from("advent_ski_bests")
+        .select("user_id, best_score")
+        .eq("year", year)
+        .order("best_score", { ascending: false })
+        .order("score_at", { ascending: true })
+        .limit(SKI_BOARD_SIZE),
+      supabase.from("advent_checkins").select("user_id").eq("year", year),
+    ]);
+    for (const r of [participants, skiRows, activeRows]) if (r.error) throw r.error;
+
+    // Close-time awards per player: ski podium (dense rank, ties share) + escaped (crew hit
+    // the target: everyone who cleared at least one gate)
+    const extra = new Map();
+    const add = (userId, award) => {
+      if (!extra.has(userId)) extra.set(userId, []);
+      extra.get(userId).push(award);
+    };
+    const skiMedals = ACHIEVEMENTS.filter((a) => a.skiPlace).sort(
+      (a, b) => a.skiPlace - b.skiPlace
+    );
+    let place = 0;
+    let last = null;
+    (skiRows.data || []).forEach((row, i) => {
+      if (row.best_score !== last) place = i + 1;
+      last = row.best_score;
+      const medal = skiMedals.find((m) => m.skiPlace === place);
+      if (medal) add(row.user_id, { suffix: medal.suffix, details: { place, score: row.best_score } });
+    });
+    const escaped = group.total >= group.target;
+    const escapedAward = ACHIEVEMENTS.find((a) => a.suffix === "escaped");
+    if (escaped && escapedAward) {
+      new Set((activeRows.data || []).map((r) => r.user_id)).forEach((userId) =>
+        add(userId, { suffix: "escaped", details: { gates: group.total, target: group.target } })
+      );
+    }
+
+    // Everyone who joined gets the sweep; ski medalists who never joined still get their medal
+    const players = new Set([
+      ...(participants.data || []).map((p) => p.user_id),
+      ...extra.keys(),
+    ]);
+    let awarded = 0;
+    for (const userId of players) {
+      const fresh = await awardPlayerAchievements(season, userId, {
+        closing: true,
+        extra: extra.get(userId) || [],
+      });
+      awarded += fresh.length;
+    }
+
+    if (!season.closed_at) {
+      const { error } = await supabase
+        .from("advent_seasons")
+        .update({ closed_at: new Date().toISOString(), closed_by: adminId })
+        .eq("year", year);
+      if (error) throw error;
+    }
+    return res.json({ closed: true, players: players.size, awarded, escaped });
+  } catch (err) {
+    console.error("POST /api/advent/:year/close error:", err);
+    return res.status(500).json({ error: `Failed to close ${EVENT_NAME}` });
   }
 });
 
@@ -1347,6 +1754,7 @@ module.exports.getDay = getDay;
 module.exports.getParticipant = getParticipant;
 module.exports.parseDay = parseDay;
 module.exports.buildScenePayload = buildScenePayload;
+module.exports.readResultsPreview = readResultsPreview;
 module.exports.buildDayPayload = buildDayPayload;
 module.exports.buildMeditationPayload = buildMeditationPayload;
 module.exports.readPreview = readPreview;
