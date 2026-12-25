@@ -1,3 +1,7 @@
+// Per-year event achievements (Walktober, Yeti, Set, Go). Unearned ones never get locked slots:
+// a past season can't be earned again, and next year's keys carry a new year.
+const SEASON_KEY = /^(walktober|advent)_\d{4}_/;
+
 async function buildAccountAchievements(supabase, userId) {
   if (!supabase) throw new Error("Achievement service unavailable");
   if (!userId) throw new Error("Sign in to view achievements");
@@ -23,6 +27,7 @@ async function buildAccountAchievements(supabase, userId) {
   for (const achievement of catalogResult.data || []) {
     if (awardedIds.has(achievement.id)) {
       const walktober = /^walktober_(\d{4})_/.exec(achievement.key);
+      const advent = /^advent_(\d{4})_/.exec(achievement.key);
       const ladder = /^walktober_\d{4}_(streak|goal_days)_(\d+)$/.exec(achievement.key);
       earned.push({
         name: achievement.name || achievement.key || "Achievement",
@@ -31,13 +36,14 @@ async function buildAccountAchievements(supabase, userId) {
         image_url: achievement.image_url || null,
         counts_toward_rank: achievement.is_visitor_eligible === true,
         walktober_year: walktober ? Number(walktober[1]) : null,
+        advent_year: advent ? Number(advent[1]) : null,
         ladder: ladder ? ladder[1] : null,
         tier: ladder ? Number(ladder[2]) : null,
       });
     } else if (
       achievement.is_visitor_eligible === true &&
       achievement.show_on_profile !== false &&
-      !/^walktober_\d{4}_/.test(achievement.key)
+      !SEASON_KEY.test(achievement.key)
     ) {
       if (achievement.metadata?.hidden === true) {
         secretCount += 1;

@@ -73,6 +73,7 @@ const catalog = [
   achievement("secret-earned", { metadata: { hidden: true } }),
   achievement("walktober_2026_streak_5", { show_on_profile: false }),
   achievement("walktober_2026_goal_days_5", { show_on_profile: false }),
+  achievement("advent_2026_signed_up"),
   ...participantKeys.map((key) => achievement(key, { is_visitor_eligible: false })),
 ];
 
@@ -109,6 +110,7 @@ test("server sends earned details, sanitized locked slots, and a secret count on
     "Description locked",
     "/images/locked.gif",
     "Name walktober_2026_goal_days_5",
+    "Name advent_2026_signed_up",
     "Name all_assigned_completed",
   ]) {
     assert.ok(!serialized.includes(spoiler), spoiler);
@@ -367,6 +369,59 @@ test("earned event badges are grouped separately without rank labels or unearned
   assert.equal(document.querySelector("#accountWalktoberAchievements").children.length, 0);
   assert.equal(document.querySelector("#accountBirthdayAchievements").hidden, true);
   assert.equal(document.querySelector("#accountBirthdayList").children.length, 0);
+});
+
+test("Yeti, Set, Go badges get their own per-year sections and never appear as locked slots", async () => {
+  const rows = [
+    achievement("general"),
+    achievement("advent_2026_signed_up", { image_url: "/images/advent/awards/signed-up.svg" }),
+    achievement("advent_2026_gates_12", { show_on_profile: false }),
+    achievement("advent_2026_gates_24", { points: 6 }),
+    achievement("advent_2027_signed_up"),
+    achievement("advent_2026_ski_gold", { points: 5 }),
+    achievement("walktober_2026_gold"),
+  ];
+  const payload = await buildAccountAchievements(
+    database(rows, ["general", "advent_2026_signed_up", "advent_2026_gates_12", "walktober_2026_gold"]),
+    "viewer"
+  );
+  assert.equal(payload.locked.length, 0);
+  assert.equal(payload.total, 4);
+  assert.equal(payload.earned[1].advent_year, 2026);
+  assert.equal(payload.earned[1].walktober_year, null);
+  assert.equal(payload.earned[1].tier, null);
+  assert.equal(payload.earned[3].advent_year, null);
+  assert.ok(!JSON.stringify(payload).includes("advent_2026_gates_24"));
+
+  const { page, document } = await accountPage(payload);
+  page.renderAchievements();
+  assert.equal(document.querySelectorAll("#achievementsList .challenge-badge").length, 1);
+  const advent = document.querySelector("#accountAdventAchievements");
+  assert.equal(advent.hidden, false);
+  assert.deepEqual(
+    [...advent.querySelectorAll("h3")].map((node) => node.textContent),
+    ["Yeti, Set, Go 2026 achievements"]
+  );
+  assert.equal(advent.querySelector("h3").id, "accountAdventHeading-2026");
+  assert.equal(advent.querySelector("a").getAttribute("href"), "/advent");
+  const awards = [...advent.querySelectorAll(".account-walktober-award")];
+  assert.equal(awards.length, 2);
+  assert.equal(
+    awards[0].querySelector("img").getAttribute("src"),
+    "/images/advent/awards/signed-up.svg"
+  );
+  assert.equal(advent.querySelectorAll(".account-walktober-tier").length, 0);
+  assert.ok(awards[0].title.includes("(2026)"));
+  assert.equal(
+    document.querySelectorAll("#accountWalktoberAchievements .account-walktober-award").length,
+    1
+  );
+  assert.match(document.querySelector("#achievementsCounter").textContent, /4 \/ 4 complete/);
+
+  page.achievements = { earned: [], locked: [], secretCount: 0, total: 0 };
+  page.renderAchievements();
+  assert.equal(advent.hidden, true);
+  assert.equal(advent.children.length, 0);
 });
 
 test("each Walktober year shows only the highest earned tier in each ladder without changing totals", async () => {

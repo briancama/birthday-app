@@ -674,7 +674,7 @@ class AccountPage extends BasePage {
     };
     listEl.innerHTML = [
       earned
-        .filter((achievement) => !achievement.walktober_year && achievement.counts_toward_rank)
+        .filter((achievement) => !this.isEventAchievement(achievement) && achievement.counts_toward_rank)
         .map(renderEarnedBadge)
         .join(""),
       locked
@@ -695,21 +695,44 @@ class AccountPage extends BasePage {
     const birthdayList = document.getElementById("accountBirthdayList");
     if (birthdaySection && birthdayList) {
       const birthday = earned.filter(
-        (achievement) => !achievement.walktober_year && !achievement.counts_toward_rank
+        (achievement) => !this.isEventAchievement(achievement) && !achievement.counts_toward_rank
       );
       birthdaySection.hidden = birthday.length === 0;
       birthdayList.innerHTML = birthday.map(renderEarnedBadge).join("");
     }
-    this.renderWalktoberAchievements(earned.filter((achievement) => achievement.walktober_year));
+    this.renderEventAchievements({
+      containerId: "accountAdventAchievements",
+      headingId: "accountAdventHeading",
+      yearOf: (achievement) => achievement.advent_year,
+      title: (year) => `Yeti, Set, Go ${year} achievements`,
+      copy: "Badges from the December advent calendar. Every one still counts toward BriSpace rank.",
+      link: { href: "/advent", label: "Visit Yeti, Set, Go" },
+      achievements: earned.filter((achievement) => achievement.advent_year),
+    });
+    this.renderEventAchievements({
+      containerId: "accountWalktoberAchievements",
+      headingId: "accountWalktoberHeading",
+      yearOf: (achievement) => achievement.walktober_year,
+      title: (year) => `Walktober ${year} achievements`,
+      copy: "Your highest earned ladder tiers are shown. Every earned tier still counts toward BriSpace rank.",
+      link: { href: "/walktober", label: "Visit Walktober" },
+      achievements: earned.filter((achievement) => achievement.walktober_year),
+    });
   }
 
-  renderWalktoberAchievements(achievements) {
-    const container = document.getElementById("accountWalktoberAchievements");
+  isEventAchievement(achievement) {
+    return Boolean(achievement.walktober_year || achievement.advent_year);
+  }
+
+  // Earned-only per-year sections for seasonal events. Ladder achievements (same `ladder` in a
+  // year) collapse to the highest tier with the ladder's summed points; display only.
+  renderEventAchievements({ containerId, headingId, yearOf, title, copy, link, achievements }) {
+    const container = document.getElementById(containerId);
     if (!container) return;
     container.hidden = achievements.length === 0;
     const years = new Map();
     for (const achievement of achievements) {
-      const year = achievement.walktober_year;
+      const year = yearOf(achievement);
       if (!years.has(year)) years.set(year, []);
       const awards = years.get(year);
       const previous = achievement.ladder
@@ -731,17 +754,17 @@ class AccountPage extends BasePage {
       .sort(([a], [b]) => b - a)
       .map(
         ([year, awards]) => `
-        <section class="account-event-achievements" aria-labelledby="accountWalktoberHeading-${year}">
-          <h3 id="accountWalktoberHeading-${year}">Walktober ${year} achievements</h3>
+        <section class="account-event-achievements" aria-labelledby="${headingId}-${year}">
+          <h3 id="${headingId}-${year}">${this.escapeHtml(title(year))}</h3>
           <p class="account-achievement-scoring">
-            Your highest earned ladder tiers are shown. Every earned tier still counts toward BriSpace rank.
-            <a href="/walktober">Visit Walktober</a>
+            ${this.escapeHtml(copy)}
+            <a href="${this.escapeAttr(link.href)}">${this.escapeHtml(link.label)}</a>
           </p>
           <ul class="account-walktober-list">
             ${awards
               .map((achievement) => {
                 const name = this.escapeHtml(achievement.name);
-                const details = `${achievement.name} (${achievement.walktober_year}): ${achievement.description}`;
+                const details = `${achievement.name} (${year}): ${achievement.description}`;
                 const icon = achievement.image_url
                   ? `<img src="${this.escapeAttr(achievement.image_url)}" alt="" loading="lazy">`
                   : this.escapeHtml(achievement.name.charAt(0) || "*");
