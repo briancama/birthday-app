@@ -129,8 +129,9 @@ function describeSeason(season) {
     starts_on: season.starts_on,
     ends_on: season.ends_on,
     has_started: latestPossibleToday() >= season.starts_on,
-    // Over everywhere on Earth (UTC-12 has passed ends_on): the admin can close it
-    has_ended: earliestPossibleToday() > season.ends_on,
+    // Over on Brian's (Pacific) calendar: the admin can close it. Closing also ends entries for
+    // anyone whose local day hasn't finished yet, which is fine for a Christmas-morning wrap-up.
+    has_ended: pacificToday() > season.ends_on,
     is_closed: !!season.closed_at,
     is_open: !season.closed_at && earliestPossibleToday() <= season.ends_on,
   };
