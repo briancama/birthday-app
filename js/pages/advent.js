@@ -344,8 +344,32 @@ class AdventScenePage extends BrispacePage {
     el.innerHTML = [
       this.renderWrapHero(r),
       this.renderMyRun(r),
+      this.renderBoard(r, {
+        key: "gates",
+        title: "Most gates cleared",
+        blurb: "Every gate opened between Dec 1 and Christmas Eve.",
+        rows: r.gates_board,
+        medals: ["gates_gold", "gates_silver", "gates_bronze"],
+        unit: (v) => `${this.fmt(v)} <small>of ${this.data.days.length}</small>`,
+      }),
       this.renderHall(r),
-      this.renderSkiPodium(r),
+      this.renderBoard(r, {
+        key: "ski",
+        title: "Yeti, Set, Ski podium",
+        blurb: "Best overall score of the season.",
+        rows: r.ski_podium,
+        medals: ["ski_gold", "ski_silver", "ski_bronze"],
+        unit: (v) => this.fmt(v),
+        footer: `<p class="advent-ski-earned"><a class="advent-link" href="/advent/ski/leaderboard">All three boards</a> · <a class="advent-link" href="/advent/ski">Keep skiing</a></p>`,
+      }),
+      this.renderBoard(r, {
+        key: "exercises",
+        title: "Most exercises checked off",
+        blurb: "Some of you did a lot more than one a day.",
+        rows: r.exercise_board,
+        compact: true,
+        unit: (v) => `${this.fmt(v)} <small>exercise${v === 1 ? "" : "s"}</small>`,
+      }),
       this.renderCrewFavorites(r),
       `<h2 class="advent-results__slope-title">The whole run</h2>`,
     ].join("");
@@ -414,6 +438,7 @@ class AdventScenePage extends BrispacePage {
     const points = me.achievements.reduce((sum, a) => sum + (a.points || 0), 0);
     const badges = me.achievements.map((a) => this.badge(a.suffix, r.art)).join("");
     const extras = [
+      me.gates_place ? `${this.ordinal(me.gates_place)} in the crew for gates cleared` : "",
       me.extra_merry ? `${this.fmt(me.extra_merry)} at Extra Merry` : "",
       me.own ? `${this.fmt(me.own)} of your own thing` : "",
       me.meditations ? `${me.meditations} meditation${me.meditations === 1 ? "" : "s"}` : "",
@@ -465,26 +490,29 @@ class AdventScenePage extends BrispacePage {
       </section>`;
   }
 
-  renderSkiPodium(r) {
-    if (!r.ski_podium.length) return "";
-    const medal = ["ski_gold", "ski_silver", "ski_bronze"];
-    const rows = r.ski_podium
-      .map(
-        (row) => `
-          <li class="advent-podium__row" data-place="${row.place}">
-            ${this.badge(medal[row.place - 1], r.art, { caption: false })}
+  // Ranked list: place, name, value; the top three get medal art when `medals` names catalog
+  // suffixes (missing art just leaves the slot empty). `compact` = smaller rows, no medals.
+  renderBoard(r, { key, title, blurb, rows, medals = [], unit, footer = "", compact = false }) {
+    if (!rows || !rows.length) return "";
+    const items = rows
+      .map((row) => {
+        const medal = medals[row.place - 1];
+        const art = medal && !compact ? this.badge(medal, r.art, { caption: false }) : "";
+        return `
+          <li class="advent-podium__row${art ? "" : " advent-podium__row--plain"}" data-place="${row.place}">
+            ${art}
             <span class="advent-podium__place">${this.ordinal(row.place)}</span>
             <span class="advent-podium__name">${escapeHtml(row.name)}${row.is_me ? " (you)" : ""}</span>
-            <span class="advent-podium__score">${this.fmt(row.value)}</span>
-          </li>`
-      )
+            <span class="advent-podium__score">${unit(row.value)}</span>
+          </li>`;
+      })
       .join("");
     return `
-      <section class="advent-panel advent-podium" aria-labelledby="adventPodiumTitle">
-        <h2 id="adventPodiumTitle">Yeti, Set, Ski podium</h2>
-        <p class="advent-hall__desc">Best overall score of the season.</p>
-        <ol class="advent-podium__list">${rows}</ol>
-        <p class="advent-ski-earned"><a class="advent-link" href="/advent/ski/leaderboard">All three boards</a> · <a class="advent-link" href="/advent/ski">Keep skiing</a></p>
+      <section class="advent-panel advent-podium${compact ? " advent-podium--compact" : ""}" aria-labelledby="adventBoard-${key}">
+        <h2 id="adventBoard-${key}">${title}</h2>
+        ${blurb ? `<p class="advent-hall__desc">${blurb}</p>` : ""}
+        <ol class="advent-podium__list">${items}</ol>
+        ${footer}
       </section>`;
   }
 

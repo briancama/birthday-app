@@ -69,6 +69,18 @@ const MEDAL = [
 
 const remap = (rows, map) => rows.map((row) => row.replace(/./g, (ch) => map[ch] || ch));
 
+// Same medal, with a tiny gate (red + blue flags on poles) in place of the diamond
+const GATE_MEDAL = MEDAL.map(
+  (row, y) =>
+    ({
+      9: "...YyykrryybbkyyY...",
+      10: "...YyykrryybbkyyY...",
+      11: "..YyyykyyyyyykyyyY..",
+      12: "..YyyykyyyyyykyyyY..",
+      13: "..YyyykyyyyyykyyyY..",
+    })[y] || row
+);
+
 const BADGES = {
   "signed-up": {
     title: "Yeti, Set, Go: signed up",
@@ -273,6 +285,15 @@ const BADGES = {
   "ski-gold": { title: "Yeti, Set, Ski: 1st place", ...slope(MEDAL) },
   "ski-silver": { title: "Yeti, Set, Ski: 2nd place", ...slope(remap(MEDAL, { y: "S", Y: "g" })) },
   "ski-bronze": { title: "Yeti, Set, Ski: 3rd place", ...slope(remap(MEDAL, { y: "Z", Y: "z" })) },
+  "gates-gold": { title: "Most Gates: 1st place", ...slope(GATE_MEDAL) },
+  "gates-silver": {
+    title: "Most Gates: 2nd place",
+    ...slope(remap(GATE_MEDAL, { y: "S", Y: "g" })),
+  },
+  "gates-bronze": {
+    title: "Most Gates: 3rd place",
+    ...slope(remap(GATE_MEDAL, { y: "Z", Y: "z" })),
+  },
 };
 
 function backgroundAt(bg, y) {

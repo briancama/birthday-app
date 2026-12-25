@@ -989,6 +989,32 @@
   width: auto;
 }
 
+/* Rows past the podium (or on compact boards) have no medal column */
+.theme-advent .advent-podium__row--plain {
+  grid-template-columns: auto 1fr auto;
+}
+
+.theme-advent .advent-podium__row--plain .advent-podium__place {
+  min-width: 2.2em;
+}
+
+.theme-advent .advent-podium--compact .advent-podium__row {
+  padding: 0.3rem 0;
+}
+
+.theme-advent .advent-podium--compact .advent-podium__place {
+  font-size: 16px;
+}
+
+.theme-advent .advent-podium--compact .advent-podium__name {
+  font-weight: 500;
+}
+
+.theme-advent .advent-podium__score small {
+  color: var(--advent-muted);
+  font-size: 11px;
+}
+
 .theme-advent .advent-podium__place {
   color: var(--advent-red);
   font: italic 900 20px/1 var(--advent-font-logo);

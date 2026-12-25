@@ -100,6 +100,39 @@ const ACHIEVEMENTS = [
     art: "/images/advent/awards/escaped.svg",
   },
   {
+    suffix: "gates_gold",
+    when: "close",
+    gatesPlace: 1,
+    name: "Most Gates: 1st place",
+    description: "Cleared the most gates of the advent run.",
+    points: 5,
+    show_on_profile: true,
+    hint: "Clear more advent gates than anyone else.",
+    art: "/images/advent/awards/gates-gold.svg",
+  },
+  {
+    suffix: "gates_silver",
+    when: "close",
+    gatesPlace: 2,
+    name: "Most Gates: 2nd place",
+    description: "Cleared the second most gates of the advent run.",
+    points: 3,
+    show_on_profile: true,
+    hint: "Finish second for advent gates cleared.",
+    art: "/images/advent/awards/gates-silver.svg",
+  },
+  {
+    suffix: "gates_bronze",
+    when: "close",
+    gatesPlace: 3,
+    name: "Most Gates: 3rd place",
+    description: "Cleared the third most gates of the advent run.",
+    points: 2,
+    show_on_profile: true,
+    hint: "Finish third for advent gates cleared.",
+    art: "/images/advent/awards/gates-bronze.svg",
+  },
+  {
     suffix: "ski_gold",
     when: "close",
     skiPlace: 1,
@@ -135,6 +168,9 @@ const ACHIEVEMENTS = [
 ];
 // Hall of Fame sections on the results page, in order (suffixes whose earners are listed)
 const HALL_OF_FAME = ["gates_24", "on_time_12", "all_tracks", "meditated", "yeti_spotter"];
+// Results boards: rows shown on "Most gates cleared" and the smaller "Most exercises" list
+const GATES_BOARD_SIZE = 10;
+const EXERCISE_BOARD_SIZE = 5;
 
 const CATEGORIES = {
   strength: {
@@ -340,6 +376,8 @@ module.exports = {
   METER_STAGES,
   ACHIEVEMENTS,
   HALL_OF_FAME,
+  GATES_BOARD_SIZE,
+  EXERCISE_BOARD_SIZE,
   signupAchievementKey,
   achievementKey,
   formatAmount,

@@ -21,6 +21,8 @@ const {
   METER_STAGES,
   ACHIEVEMENTS,
   HALL_OF_FAME,
+  GATES_BOARD_SIZE,
+  EXERCISE_BOARD_SIZE,
   signupAchievementKey,
   achievementKey,
   formatAmount,
@@ -749,6 +751,55 @@ function topOf(counts) {
   return best;
 }
 
+// Per-player counts → [{ user_id, value, place }] sorted high to low; ties share a place and the
+// next place is skipped (1, 1, 3), like the ski boards
+function rankCounts(counts) {
+  const rows = [...counts.entries()]
+    .map(([user_id, value]) => ({ user_id, value }))
+    .sort((a, b) => b.value - a.value);
+  let place = 0;
+  let last = null;
+  rows.forEach((row, i) => {
+    if (row.value !== last) place = i + 1;
+    last = row.value;
+    row.place = place;
+  });
+  return rows;
+}
+
+async function nameMap(userIds) {
+  const ids = [...new Set(userIds)];
+  if (!ids.length) return {};
+  const { data, error } = await supabase
+    .from("users")
+    .select("id, username, display_name")
+    .in("id", ids);
+  if (error) throw error;
+  return Object.fromEntries((data || []).map((u) => [u.id, displayName(u)]));
+}
+
+// Season boards: gates cleared per player and exercise check-offs per player
+function seasonBoards(checkins, items) {
+  return {
+    gates: rankCounts(countBy(checkins, (c) => c.user_id)),
+    exercises: rankCounts(
+      countBy(
+        items.filter((i) => i.kind === "exercise"),
+        (i) => i.user_id
+      )
+    ),
+  };
+}
+
+function boardRows(ranked, names, userId, size) {
+  return ranked.slice(0, size).map((r) => ({
+    place: r.place,
+    name: names[r.user_id] || "Someone",
+    value: r.value,
+    is_me: !!userId && r.user_id === userId,
+  }));
+}
+
 async function buildResults(season, userId, participant) {
   const year = season.year;
   const [group, checkins, items, earners, skiBoard, exercises, art, mine, myAch] =
@@ -782,6 +833,11 @@ async function buildResults(season, userId, participant) {
     .map(([key, count]) => ({ key, name: exerciseName.get(key) || key, count }));
   const trackCounts = countBy(exerciseItems, (i) => i.category);
   const favoriteTrack = topOf(trackCounts);
+  const boards = seasonBoards(allCheckins, allItems);
+  const names = await nameMap([
+    ...boards.gates.slice(0, GATES_BOARD_SIZE).map((r) => r.user_id),
+    ...boards.exercises.slice(0, EXERCISE_BOARD_SIZE).map((r) => r.user_id),
+  ]);
 
   let me = null;
   if (userId && participant) {
@@ -789,8 +845,10 @@ async function buildResults(season, userId, participant) {
     const myItems = allItems.filter((i) => i.user_id === userId);
     const myExercises = myItems.filter((i) => i.kind === "exercise");
     const myTrack = topOf(countBy(myExercises, (i) => i.category));
+    const myGates = boards.gates.find((r) => r.user_id === userId);
     me = {
       gates: myCheckins.length,
+      gates_place: myGates ? myGates.place : null,
       on_time: myCheckins.filter((c) => !c.is_backfill).length,
       exercises: myExercises.length,
       own: myItems.length - myExercises.length,
@@ -825,6 +883,8 @@ async function buildResults(season, userId, participant) {
       meditation_count: Object.keys(MEDITATIONS).length,
     },
     hall: HALL_OF_FAME.map((suffix) => ({ suffix, names: earners[suffix] || [] })),
+    gates_board: boardRows(boards.gates, names, userId, GATES_BOARD_SIZE),
+    exercise_board: boardRows(boards.exercises, names, userId, EXERCISE_BOARD_SIZE),
     ski_podium: skiBoard.filter((r) => r.place <= 3),
     art: Object.fromEntries(
       art.map((r) => [
@@ -1323,6 +1383,12 @@ router.post("/advent/:year/close", async (req, res) => {
         add(userId, { suffix: "escaped", details: { gates: group.total, target: group.target } })
       );
     }
+    // Most Gates podium: ranked on gates cleared, ties share a place (same rule as ski)
+    const gateMedals = ACHIEVEMENTS.filter((a) => a.gatesPlace);
+    rankCounts(countBy(activeRows.data || [], (r) => r.user_id)).forEach((row) => {
+      const medal = gateMedals.find((m) => m.gatesPlace === row.place);
+      if (medal) add(row.user_id, { suffix: medal.suffix, details: { place: row.place, gates: row.value } });
+    });
 
     // Everyone who joined gets the sweep; ski medalists who never joined still get their medal
     const players = new Set([
